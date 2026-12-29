@@ -173,7 +173,7 @@ module.exports = async function handleEvents({ method, id, sub, subId, url, req,
     return sendJson(res, 400, { error: '不支持的提醒操作（仅支持 stop / snooze）' });
   }
 
-  // 今日延期：date 当天不再在今日列表显示，次日及截止前自动恢复显示
+  // 今日延期：date 当天不再在今日列表显示、不触发提醒（轨道状态保留），次日及截止前自动恢复
   if (id && sub === 'defer' && method === 'POST') {
     const ev = store.events.find((e) => e.id === id);
     if (!ev) return sendJson(res, 404, { error: '事件不存在' });

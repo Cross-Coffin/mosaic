@@ -344,3 +344,61 @@ test('collectReminders：todayQuest 统计今日总数/已完成，排除今日�
     cleanupEvents();
   }
 });
+
+test('collectReminders：今日延期不触发、不进 upcoming；正在响的被停掉；明日未来排程保留', () => {
+  try {
+    const today = dates.todayStr();
+    const nowMs = Date.now();
+    const baseEv = (overrides) => singleEvent(Object.assign({
+      start: `${today}T20:00`, end: `${today}T21:00`,
+      reminderEnabled: true, reminderStatus: 'scheduled', reminderNextAt: nowMs + 5 * 60000,
+      deferredDates: [today],
+    }, overrides));
+    // 到点时刻（模拟 1 小时后），仍处于今日延期中 → 不推进 ringing，也不出现在 active / upcoming
+    const deferredDue = baseEv({ id: 'def-due', reminderNextAt: nowMs + 5 * 60000 });
+    const alreadyRinging = baseEv({ id: 'def-ring', reminderStatus: 'ringing', reminderNextAt: nowMs - 60000 });
+    resetEvents([deferredDue, alreadyRinging]);
+    let out = r.collectReminders(nowMs + 60 * 60000);
+    assert.equal(out.active.length, 0);
+    assert.equal(out.upcoming.length, 0);
+    assert.equal(deferredDue.reminderStatus, 'scheduled');
+    assert.equal(alreadyRinging.reminderStatus, 'stopped');
+    assert.equal(alreadyRinging.reminderNextAt, null);
+
+    // 取消今日延期（且仍在宽限期内）→ 正常响铃
+    deferredDue.deferredDates = [];
+    deferredDue.reminderNextAt = nowMs;
+    out = r.collectReminders(nowMs);
+    assert.equal(out.active.length, 1);
+    assert.equal(out.active[0].id, 'def-due');
+  } finally {
+    cleanupEvents();
+  }
+});
+
+test('collectReminders：跨天事件今日延期只压今天，明天 due 轨道到点仍响', () => {
+  try {
+    const today = dates.todayStr();
+    const nowMs = Date.now();
+    const ev = singleEvent({
+      id: 'multi-def',
+      start: '2026-12-28T09:00', end: '2026-12-31T18:00',
+      deferredDates: [today],
+      reminderTracks: {
+        start: { enabled: false, minutes: 10, status: 'off', nextAt: null, count: 0 },
+        due: { enabled: true, minutes: 60, status: 'scheduled', nextAt: nowMs + 60 * 60000, count: 0 },
+      },
+    });
+    resetEvents([ev]);
+    let out = r.collectReminders(nowMs);
+    assert.equal(out.upcoming.length, 0);
+    assert.equal(ev.reminderTracks.due.status, 'scheduled');
+    // 延期只对指定日期生效：次日 isDeferredOnDate 为 false（此处移除今日延期标记模拟次日），到点正常响铃
+    ev.deferredDates = [];
+    out = r.collectReminders(nowMs + 60 * 60000);
+    assert.equal(out.active.length, 1);
+    assert.equal(out.active[0].id, 'multi-def');
+  } finally {
+    cleanupEvents();
+  }
+});

@@ -155,7 +155,9 @@ function collectReminders(nowMs = Date.now()) {
   let changed = false;
   const active = [];
   const upcoming = [];
+  const todayKey = todayStr();
   for (const ev of store.events) {
+    const deferredToday = isDeferredOnDate(ev, todayKey);
     if (isMultiDaySpan(ev.start, ev.end) && ev.reminderTracks) {
       for (const key of ['start', 'due']) {
         const t = ev.reminderTracks[key];
@@ -164,6 +166,11 @@ function collectReminders(nowMs = Date.now()) {
           t.status = 'stopped';
           t.nextAt = null;
           changed = true;
+          continue;
+        }
+        if (deferredToday) {
+          // 今日延期 = 今天不提醒：不响铃、不进队列；已响的停掉，未来排程保留到明天
+          if (t.status === 'ringing') { t.status = 'stopped'; t.nextAt = null; changed = true; }
           continue;
         }
         if (t.enabled && !ev.completed && (t.status === 'scheduled' || !t.status) &&
@@ -186,12 +193,16 @@ function collectReminders(nowMs = Date.now()) {
       }
     } else {
       if (ev.completed && (ev.reminderStatus === 'scheduled' || ev.reminderStatus === 'ringing')) {
-        ev.reminderStatus = 'stopped';
-        ev.reminderNextAt = null;
-        changed = true;
-        continue;
-      }
-      if (ev.reminderEnabled && !ev.completed && (ev.reminderStatus === 'scheduled' || !ev.reminderStatus) &&
+          ev.reminderStatus = 'stopped';
+          ev.reminderNextAt = null;
+          changed = true;
+          continue;
+        }
+        if (deferredToday) {
+          if (ev.reminderStatus === 'ringing') { ev.reminderStatus = 'stopped'; ev.reminderNextAt = null; changed = true; }
+          continue;
+        }
+        if (ev.reminderEnabled && !ev.completed && (ev.reminderStatus === 'scheduled' || !ev.reminderStatus) &&
           ev.reminderNextAt != null && Number(ev.reminderNextAt) <= nowMs) {
         if (nowMs - Number(ev.reminderNextAt) > graceMs) {
           ev.reminderStatus = 'missed';
@@ -213,7 +224,6 @@ function collectReminders(nowMs = Date.now()) {
   if (changed) persist('events');
   active.sort((a, b) => (Number(a.reminderLastFiredAt || 0) - Number(b.reminderLastFiredAt || 0)) || String(a.start).localeCompare(String(b.start)));
   const upcomingTop = upcoming.sort((a, b) => a.reminderNextAt - b.reminderNextAt).slice(0, 30);
-  const todayKey = todayStr();
   let todayTotal = 0, todayDone = 0;
   for (const ev of store.events) {
     if (ev.achievementKind) continue; // 成就事件只在日历与拼图里出现，不计入今日进度

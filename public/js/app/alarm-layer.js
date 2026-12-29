@@ -2,7 +2,7 @@
 import { isAlarmSoundOn, setAlarmAudible, setAlarmSound, startAlarmChime, stopAlarmChime } from '../shared/audio.js';
 import { OPTION_COLOR, REMINDER_LEAD_DEFAULT, SNOOZE_DEFAULT, SNOOZE_MAX, TYPE_COLOR, TYPE_LABEL, clampLeadMin, clampSnoozeMin, escapeHtml, fmtTime, formatLeadBare, formatLeadCn } from '../shared/util.js';
 import { refresh } from './bind.js';
-import { $, $$, api, eventOnDate, state, toast, todayStr } from './core.js';
+import { $, $$, api, eventOnDate, isDeferredOn, state, toast, todayStr } from './core.js';
 import { getTrackLeadMinutes, isMultiDayForm, isTrackEnabled, normalizeTrackInputs, refreshMasterRemindUI, remindCustomOpen, remindOpenTrack, setRemindTrackOpen, setTrackEnabledUI, setTrackLeadUI, syncReminderModeUI, syncTrackUI } from './reminder-form.js';
 import { closeMosaicSelects } from './select.js';
 import { renderToday } from './today.js';
@@ -33,7 +33,7 @@ let reminderEngineStarted = false;
 
 function renderAlarmQuest() {
   const t = todayStr();
-  const todayAll = state.events.filter((e) => e.start.slice(0, 10) === t);
+  const todayAll = state.events.filter((e) => eventOnDate(e, t) && !isDeferredOn(e, t));
   const total = todayAll.length;
   const done = todayAll.filter((e) => e.completed).length;
   const slots = total > 0 ? Math.min(6, total) : 3;
