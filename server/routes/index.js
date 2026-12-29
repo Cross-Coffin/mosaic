@@ -1,4 +1,4 @@
-// 各资源路由处理器：resource 段 → 处理函数
+﻿// 各资源路由处理器：resource 段 → 处理函数
 'use strict';
 
 module.exports = {
@@ -9,4 +9,6 @@ module.exports = {
   stats: require('./stats'),
   settings: require('./settings'),
   backup: require('./backup'),
+  trash: require('./trash'),
+  search: require('./search'),
 };

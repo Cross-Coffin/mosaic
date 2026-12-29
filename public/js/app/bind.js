@@ -10,12 +10,19 @@ import { closeGoalAchieveModal, confirmGoalAchieve, openGoalAchieveModal } from 
 import { archiveGoal, closeHallModal, hallFocusables, hallState, openHallModal, resetHallPickDefault, restoreGoalFromHall, setHallPicking, showHallListView, toggleHallPick } from './hall.js';
 import { closeMoodDetail, extraMood, openMoodDetail, renderMoodPicker } from './mood.js';
 import { closeMosaicSelects } from './select.js';
-import { chooseImportFile, closeSettingsModal, confirmImportData, exportAllData, onImportFileChosen, onVolumeInput, openSettingsModal, resetImportConfirm } from './settings.js';
+import { applyPersistedUi, chooseImportFile, closeSettingsModal, confirmImportData, exportAllData, onImportFileChosen, onVolumeInput, openSettingsModal, resetImportConfirm } from './settings.js';
+import { applySavedSidebarWidth } from './sidebar.js';
+import { closeSearchModal, initSearch, openSearchModal } from './search.js';
+import { setStatsRange, updateStatsRangeUI } from './stats.js';
+import { closeTrashModal, initTrash, openTrashModal } from './trash.js';
 import { loadAll, renderView, switchView } from './today.js';
 
 async function refresh() {
   await loadAll();
   renderView(state.currentView);
+  applyPersistedUi();
+  applySavedSidebarWidth();
+  updateStatsRangeUI();
 }
 
 function bind() {
@@ -33,6 +40,8 @@ function bind() {
     if (b.id === 'delete-confirm-modal') { closeDeleteConfirmModal(true); return; }
     if (b.id === 'goal-achieve-modal') { closeGoalAchieveModal(true); return; }
     if (b.id === 'settings-modal') { closeSettingsModal(true); return; }
+    if (b.id === 'search-modal') { closeSearchModal(); return; }
+    if (b.id === 'trash-modal') { closeTrashModal(true); return; }
     closeMosaicSelects(); b.hidden = true;
   }));
   $('#delete-confirm-close').addEventListener('click', () => closeDeleteConfirmModal(true));
@@ -44,6 +53,14 @@ function bind() {
 
   // 设置浮层：左下角入口 + 声音设置（闹钟提醒 / 成就系统 独立音量）
   $('#btn-open-settings').addEventListener('click', openSettingsModal);
+  $('#btn-open-search').addEventListener('click', openSearchModal);
+  $('#search-close').addEventListener('click', closeSearchModal);
+  $('#btn-open-trash').addEventListener('click', openTrashModal);
+  $('#trash-close').addEventListener('click', () => closeTrashModal(true));
+  $('#trash-done').addEventListener('click', () => closeTrashModal(true));
+  initSearch();
+  initTrash();
+  $$('.range-btn[data-stats-days]').forEach((b) => b.addEventListener('click', () => setStatsRange(b.dataset.statsDays)));
   $('#settings-close').addEventListener('click', () => closeSettingsModal(true));
   $('#settings-done').addEventListener('click', () => closeSettingsModal(true));
   $('#alarm-volume').addEventListener('input', (e) => onVolumeInput('alarm', e.target.value));
@@ -239,6 +256,10 @@ function bind() {
       // 设置浮层内容会随「导入确认」增减，按当前可见控件动态取焦点环
       focusables = $$('#settings-modal button, #settings-modal input, #settings-modal select, #settings-modal textarea')
         .filter((el) => !el.disabled && el.tabIndex >= 0 && el.offsetParent !== null);
+    } else if (!$('#search-modal').hidden) {
+      focusables = [$('#search-input'), $('#search-close'), ...$$('#search-results .search-item')].filter(Boolean);
+    } else if (!$('#trash-modal').hidden) {
+      focusables = $$('#trash-modal button').filter((el) => !el.disabled && el.offsetParent !== null);
     }
     if (!focusables) return;
     focusables = focusables.filter((el) => el && !el.disabled);
@@ -263,6 +284,8 @@ function bind() {
     if (!$('#achievement').hidden) { closeAchievement(); return; }
     if (!$('#goal-achieve-modal').hidden) { closeGoalAchieveModal(true); return; }
     if (!$('#settings-modal').hidden) { e.preventDefault(); closeSettingsModal(true); return; }
+    if (!$('#search-modal').hidden) { e.preventDefault(); closeSearchModal(); return; }
+    if (!$('#trash-modal').hidden) { e.preventDefault(); closeTrashModal(true); return; }
     if (!$('#mood-detail').hidden) { closeMoodDetail(); return; }
     if ($('#cal-day-pop') && !$('#cal-day-pop').hidden) { closeCalDayPop(); return; }
     if (state.extraOpen) {

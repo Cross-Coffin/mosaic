@@ -5,8 +5,9 @@ import { startReminderEngine } from './alarm-layer.js';
 import { bind } from './bind.js';
 import { $ } from './core.js';
 import { initMosaicSelects } from './select.js';
-import { syncSettingsUI } from './settings.js';
-import { initSidebarResize } from './sidebar.js';
+import { applyPersistedUi, syncSettingsUI } from './settings.js';
+import { applySavedSidebarWidth, initSidebarResize } from './sidebar.js';
+import { updateStatsRangeUI } from './stats.js';
 import { loadAll, renderView } from './today.js';
 
 (async function init() {
@@ -21,6 +22,9 @@ import { loadAll, renderView } from './today.js';
   try {
     await loadAll();
     renderView('today');
+    applyPersistedUi();
+    applySavedSidebarWidth();
+    updateStatsRangeUI();
   } catch (e) {
     console.error(e);
     $('#today-timeline').innerHTML = `<div class="empty">加载失败：${escapeHtml(e.message)}</div>`;

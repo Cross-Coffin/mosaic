@@ -2,6 +2,26 @@
 
 本项目的显著变更记录在此。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [1.2.0] - 2026-12-29
+
+功能增强与数据格式 v2。旧数据启动时自动迁移；备份格式向后兼容（旧备份可导入，新备份含回收站）。
+
+### 新增
+
+- 回收站：删除日程 / 目标 / 情绪改为软删除，保留 30 天；`GET /api/trash`、`POST /api/trash/:id/restore`、`DELETE /api/trash/:id`、`DELETE /api/trash`；到期条目在读取时惰性清理。侧栏新增「回收站」入口，可恢复或彻底删除。
+- 全局搜索：`GET /api/search?q=&limit=` 跨日程（标题 / 描述 / 地点）、目标（标题 / 描述 / 里程碑）、情绪（随笔 / 补充 / 表情）搜索；侧栏新增「搜索」入口，结果按类型分组，点击直达对应视图 / 编辑浮层，支持 Esc 关闭与焦点圈定。
+- 统计增强：新增时间范围切换（7 / 30 / 90 天 / 全部，`GET /api/stats?days=`）；新增计划时长 / 已完成时长与时长完成率卡片、四象限分布条、完成趋势迷你柱状图、「情绪 × 完成率」轻量关联（注明只是对照，不是心理测量）。
+- 提醒新增 `missed` 状态：到点超过宽限期（默认 10 分钟）仍未触发即标记并静音，不再补响；界面显示「已错过提醒」。
+- `settings.ui`：闹钟 / 成就音量、侧栏宽度、上次事件类型从 localStorage 迁入数据层（字段级合并 + 清洗），localStorage 仅作首屏缓存；`schemaVersion` 升至 **2**（`MIGRATIONS[2]` 补 `trash: []` 与 `settings.ui`）。
+- 文档：`docs/DEVELOPMENT.md`、`docs/DATA-MODEL.md`、`docs/RELEASE.md`；`docs/DATA-SAFETY.md` 补充 v2 说明。
+- 测试：新增 `test/features.test.js`（回收站、搜索、统计范围、设置清洗、提醒 missed）。
+
+### 变更
+
+- `data/` 新增 `trash.json`；备份包 `data` 增加 `trash`，导入旧备份（无 `trash`）时补空数组。
+- 删除接口（日程 / 目标 / 情绪）返回 `{ ok: true, trashId }`，不再直接丢弃记录。
+- 提醒 `collectReminders()` 结果新增 `config.missGraceMinutes`（默认 10）；`GET /api/reminders` 同时返回 `missed` 状态。
+
 ## [1.1.0] - 2026-12-29
 
 数据安全与版本管理基线。数据格式与 API 向后兼容，旧数据启动时自动迁移。

@@ -13,7 +13,7 @@ async function loadAll() {
     api('GET', '/goals'),
     api('GET', '/moods?days=60'),
     api('GET', '/settings'),
-    api('GET', '/stats'),
+    api('GET', '/stats?days=' + encodeURIComponent(state.statsDays)),
   ]);
   state.events = events;
   state.goals = goals;

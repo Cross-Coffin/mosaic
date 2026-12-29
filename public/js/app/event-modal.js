@@ -3,7 +3,7 @@ import { TYPE_LABEL, escapeHtml } from '../shared/util.js';
 import { checkReminders } from './alarm-layer.js';
 import { refresh } from './bind.js';
 import { closeCalDayPop } from './calendar.js';
-import { $, api, pad, state, toast, todayStr } from './core.js';
+import { $, api, pad, state, toast, todayStr, saveUiPref } from './core.js';
 import { getTrackLeadMinutes, initEventReminderFields, isMultiDayForm, isTrackEnabled } from './reminder-form.js';
 import { closeMosaicSelects, syncMosaicSelect } from './select.js';
 
@@ -11,7 +11,7 @@ const EVENT_TYPE_KEY = 'mosaic.lastEventType';
 
 function lastEventType() {
   try {
-    const v = localStorage.getItem(EVENT_TYPE_KEY);
+    const v = (state.settings && state.settings.ui && state.settings.ui.lastEventType) || localStorage.getItem(EVENT_TYPE_KEY);
     if (v && Array.from($('#ev-type').options).some((o) => o.value === v)) return v;
   } catch (_) {}
   return 'work';
@@ -134,6 +134,7 @@ async function saveEvent() {
   if (!body.start || !body.end) { toast('请填写起止时间'); return; }
   if (body.end <= body.start) { toast('结束时间需晚于开始时间'); return; }
   try { localStorage.setItem(EVENT_TYPE_KEY, body.type); } catch (_) {}
+  saveUiPref({ lastEventType: body.type });
 
   try {
     if (state.editingEventId) {

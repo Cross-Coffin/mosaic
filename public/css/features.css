@@ -1,0 +1,75 @@
+/* Mosaic · 搜索 / 回收站 / 统计增强 */
+
+/* 侧栏工具入口（搜索、回收站） */
+.sidebar-tools { display: flex; gap: 4px; margin-bottom: 6px; }
+.sidebar-tool { flex: 1; min-width: 0; margin: 0; padding: 5px 6px; gap: 7px; }
+.sidebar-tool .sidebar-settings-en { display: none; }
+.sidebar-tool .sidebar-settings-icon { width: 28px; height: 28px; flex-basis: 28px; border-radius: 8px; }
+.sidebar-tool .sidebar-settings-icon svg { width: 17px; height: 17px; }
+.sidebar-tool .sidebar-settings-label { font-size: 12.5px; letter-spacing: 0.04em; }
+
+/* 统计时间范围切换 */
+.stats-range { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: #f0f2f8; }
+.range-btn { border: 0; background: transparent; padding: 5px 10px; border-radius: 8px; font: inherit; font-size: 12px; color: #6b7086; cursor: pointer; white-space: nowrap; transition: background .15s, color .15s; }
+.range-btn:hover { color: #3f4455; }
+.range-btn.is-active { background: #fff; color: #3f4455; font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+.range-btn:focus-visible { outline: 2px solid rgba(108, 92, 231, 0.55); outline-offset: 1px; }
+.stat-panels-extra { margin-bottom: 20px; }
+
+/* 每日完成趋势 */
+.trend-chart { padding: 4px 2px 0; }
+.trend-bars { display: flex; align-items: flex-end; gap: 2px; height: 120px; }
+.trend-col { flex: 1; height: 100%; min-width: 0; }
+.trend-track { position: relative; width: 100%; height: 100%; }
+.trend-fill { position: absolute; left: 0; right: 0; bottom: 0; background: #e6e8f2; border-radius: 3px 3px 0 0; }
+.trend-done { position: absolute; left: 0; right: 0; bottom: 0; background: #6c5ce7; border-radius: 3px 3px 0 0; }
+.trend-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-sub); margin-top: 6px; }
+.trend-legend { display: flex; gap: 14px; font-size: 11px; color: var(--text-sub); margin-top: 8px; }
+.trend-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.trend-legend .lg-total { background: #e6e8f2; }
+.trend-legend .lg-done { background: #6c5ce7; }
+.mood-corr-name { width: 86px; }
+.stat-note { margin-top: 10px; font-size: 11px; color: var(--text-sub); }
+
+/* 全局搜索 */
+.modal-search, .modal-trash { width: min(580px, 94vw); max-width: 580px; }
+.search-field { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; background: #fff; }
+.search-field:focus-within { border-color: rgba(108, 92, 231, 0.55); box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.1); }
+.search-field-icon { display: inline-flex; color: #8a90a8; flex-shrink: 0; }
+.search-field-icon svg { width: 18px; height: 18px; display: block; }
+.search-field input { flex: 1; min-width: 0; border: 0; outline: none; font: inherit; font-size: 15px; background: transparent; color: inherit; }
+.search-hint { font-size: 12px; color: var(--text-sub); margin: 12px 2px 6px; }
+.search-results { display: flex; flex-direction: column; gap: 4px; max-height: 46vh; overflow: auto; }
+.search-item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 9px 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; cursor: pointer; font: inherit; color: inherit; }
+.search-item:hover, .search-item:focus-visible { background: #f5f6fb; outline: none; }
+.search-type { font-size: 11px; padding: 2px 7px; border-radius: 6px; font-weight: 600; flex-shrink: 0; }
+.search-type-event { background: #efedff; color: #5b4bd6; }
+.search-type-goal { background: #e6f8ee; color: #1f9d55; }
+.search-type-mood { background: #fff2e0; color: #c97a1a; }
+.search-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.search-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.search-done { margin-left: 6px; font-size: 10px; font-weight: 500; color: #2ecc71; }
+.search-sub { font-size: 12px; color: var(--text-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 回收站 */
+.trash-hint { font-size: 12px; color: var(--text-sub); margin-bottom: 10px; }
+.trash-list { display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow: auto; }
+.trash-item { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+.trash-type { font-size: 11px; padding: 2px 7px; border-radius: 6px; font-weight: 600; flex-shrink: 0; }
+.trash-type-event { background: #efedff; color: #5b4bd6; }
+.trash-type-goal { background: #e6f8ee; color: #1f9d55; }
+.trash-type-mood { background: #fff2e0; color: #c97a1a; }
+.trash-main { flex: 1; min-width: 0; }
+.trash-label { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trash-meta { font-size: 11.5px; color: var(--text-sub); margin-top: 2px; }
+.trash-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.trash-btn { padding: 4px 10px; font-size: 12px; }
+.trash-btn-danger { color: #e74c3c; }
+#trash-empty-all.is-armed { color: #e74c3c; border-color: #e74c3c; }
+.trash-empty { padding: 26px 0; text-align: center; color: var(--text-sub); font-size: 13px; }
+
+@media (max-width: 720px) {
+  .stats-range { flex-wrap: wrap; }
+  .trash-item { flex-wrap: wrap; }
+  .trash-actions { width: 100%; justify-content: flex-end; }
+}

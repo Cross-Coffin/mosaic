@@ -8,6 +8,7 @@ const {
   clampReminderLead, buildReminderTracks, initialReminderFields,
 } = require('../reminders');
 const { sendJson, readBody } = require('../http');
+const { moveToTrash } = require('./trash');
 
 // 区间重叠判断：[s1,e1) 与 [s2,e2) 重叠 <=> s1<e2 && s2<e1
 function overlap(s1, e1, s2, e2) {
@@ -182,11 +183,13 @@ module.exports = async function handleEvents({ method, id, sub, subId, url, req,
   }
 
   if (id && method === 'DELETE' && !sub) {
-    const before = store.events.length;
-    store.events = store.events.filter((e) => e.id !== id);
-    if (store.events.length === before) return sendJson(res, 404, { error: '事件不存在' });
+    const idx = store.events.findIndex((e) => e.id === id);
+    if (idx < 0) return sendJson(res, 404, { error: '事件不存在' });
+    const item = moveToTrash('event', store.events[idx]);
+    store.events.splice(idx, 1);
     persist('events');
-    return sendJson(res, 200, { ok: true });
+    persist('trash');
+    return sendJson(res, 200, { ok: true, trashId: item.id });
   }
 
   if (id && sub === 'complete' && method === 'PATCH') {

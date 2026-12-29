@@ -4,6 +4,7 @@
 const { store, persist, uid, now } = require('../store');
 const { todayStr, localTimeStr, timeFromIso, dateStrDaysAgo, sortMoods } = require('../dates');
 const { sendJson, readBody } = require('../http');
+const { moveToTrash } = require('./trash');
 
 module.exports = async function handleMoods({ method, id, url, req, res }) {
   if (method === 'GET' && !id) {
@@ -40,11 +41,13 @@ module.exports = async function handleMoods({ method, id, url, req, res }) {
   }
 
   if (id && method === 'DELETE') {
-    const before = store.moods.length;
-    store.moods = store.moods.filter((m) => m.id !== id);
-    if (store.moods.length === before) return sendJson(res, 404, { error: '记录不存在' });
+    const idx = store.moods.findIndex((m) => m.id === id);
+    if (idx < 0) return sendJson(res, 404, { error: '记录不存在' });
+    const item = moveToTrash('mood', store.moods[idx]);
+    store.moods.splice(idx, 1);
     persist('moods');
-    return sendJson(res, 200, { ok: true });
+    persist('trash');
+    return sendJson(res, 200, { ok: true, trashId: item.id });
   }
 
   return false;
