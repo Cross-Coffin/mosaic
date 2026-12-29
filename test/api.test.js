@@ -350,3 +350,33 @@ test('startServer：端口被占用时以 EADDRINUSE 拒绝，已有服务不受
     await new Promise((resolve) => blocker.close(resolve));
   }
 });
+
+test('里程碑部分更新：只传 title 改名保留完成状态/doneAt/due；支持按 id 删除', async () => {
+  const created = await api('POST', '/goals', {
+    title: '里程碑 diff 测试', milestones: [{ title: '第一版', due: '2026-12-31' }],
+  });
+  assert.equal(created.status, 201);
+  const goal = created.data.goal || created.data;
+  const gid = goal.id;
+  const mid = goal.milestones[0].id;
+
+  const doneRes = await api('PUT', `/goals/${gid}/milestones/${mid}`, { done: true });
+  assert.equal(doneRes.status, 200);
+  assert.equal(doneRes.data.done, true);
+  assert.ok(doneRes.data.doneAt);
+
+  const renamed = await api('PUT', `/goals/${gid}/milestones/${mid}`, { title: '改名后' });
+  assert.equal(renamed.status, 200);
+  assert.equal(renamed.data.title, '改名后');
+  assert.equal(renamed.data.done, true);
+  assert.equal(renamed.data.due, '2026-12-31');
+  assert.equal(renamed.data.doneAt, doneRes.data.doneAt);
+
+  const added = await api('POST', `/goals/${gid}/milestones`, { title: '待删项' });
+  assert.equal(added.status, 201);
+  const del = await api('DELETE', `/goals/${gid}/milestones/${added.data.id}`);
+  assert.equal(del.status, 200);
+  const detail = await api('GET', '/goals');
+  const g2 = (detail.data.goals || detail.data).find((g) => g.id === gid);
+  assert.deepEqual(g2.milestones.map((m) => m.title), ['改名后']);
+});
