@@ -64,5 +64,6 @@ npm run dist                          # 打包（见 docs/RELEASE.md）
 - DSH 低完整性沙箱里 Electron / 无头 Edge 可能崩（`0x80000003` / `0x5`）：不要从 DSH 直接启动 exe；无头 Edge 测试需提权，且只杀自己 spawn 的 PID、用独立 `--user-data-dir`。
 - `E:\DS\WORK` 带 Low Mandatory Level：exe 需显式 Medium 标签（`icacls <exe> /setintegritylevel Medium`），否则托盘图标不出现。
 - 端口 8730 被占时 `main.js` 先握手 `/api/health`：仅同版本 Mosaic 才复用；其它程序或不同版本依次尝试 8730–8750，全部失败弹窗退出。提醒轮询校验 `X-Mosaic-Instance`。
+- Windows 11 Build 26300 上 Chromium 沙箱会让渲染进程启动即崩溃（空白窗口）：`main.js` 仅对该构建号追加 `--no-sandbox`，其它构建靠「首次加载前崩溃 → 自动带 `--no-sandbox` 重启一次」兜底。不要移除这套逻辑；`MOSAIC_FORCE_SANDBOX=1` 可验证回退路径。
 - 测试版 `mosaic_demo/` 与开发版 `release/win-unpacked/` 分离，仅在用户要求时同步并重新签名。
 - 文档与代码冲突时，以代码与测试为准，并顺手修正文档。

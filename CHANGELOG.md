@@ -2,6 +2,21 @@
 
 本项目的显著变更记录在此。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [1.3.1] - 2026-12-29
+
+### 修复
+
+- 修复直接双击 `Mosaic.exe` 出现空白窗口：v1.3.0 移除了 `app.commandLine.appendSwitch('no-sandbox')`，但在本机 Windows 11 Build 26300 上 Chromium 沙箱会让渲染进程启动即崩溃（`render-process-gone: crashed`），窗口虽在但页面为空。渲染进程在 `main.js` 执行后才派生、会继承该开关，因此必须在建窗前追加。
+- 现在的策略：只在已知有问题的构建号（Windows 11 Build 26300）上关闭沙箱；其它系统保持沙箱开启，若渲染进程在首次加载完成前崩溃，自动带 `--no-sandbox` 重启一次（带防循环保护，再次失败弹窗提示）。`MOSAIC_FORCE_SANDBOX=1` 可在本机强制保留沙箱以验证回退路径。
+- `main.js` 与 `signing/integrity/main.js` 同步修改。
+
+### 验证
+
+- 无参数启动 `release/win-unpacked/Mosaic.exe`（等同双击）：主进程 + 2 个渲染进程存活，窗口标题 `MOSAIC`，`/api/health` 200。
+- 仅传 `--remote-debugging-port` 启动：CDP 读取页面为 `MOSAIC`，5 个侧栏导航与今日页正文正常渲染。
+- `MOSAIC_FORCE_SANDBOX=1` 模拟未知构建：首次渲染进程崩溃后自动重启为带 `--no-sandbox` 的新进程，CDP 读取页面正常。
+- `npm test` 47 项全部通过；`node --check` 两份主进程文件通过。
+
 ## [1.3.0] - 2026-12-29
 
 安全加固与可靠性。数据格式（schemaVersion 2）与 API 向后兼容。
