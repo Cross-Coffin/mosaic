@@ -48,14 +48,19 @@ const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
 // 界面偏好（音量 / 侧栏宽度 / 上次事件类型）写入 settings.ui（JSON 数据），localStorage 只作首屏缓存
-async function saveUiPref(patch) {
-  const ui = Object.assign({}, (state.settings && state.settings.ui) || {}, patch);
-  state.settings = Object.assign({}, state.settings, { ui });
-  try {
-    const saved = await api('PUT', '/settings', { ui });
-    state.settings = Object.assign({}, state.settings, saved);
-  } catch (_) { /* 数据被锁定等情况下静默失败，localStorage 缓存仍生效 */ }
-  return ui;
+// 串行发送，且每次执行时基于最新 state 合并，避免连续修改时后发先至覆盖新值
+let uiPrefChain = Promise.resolve();
+function saveUiPref(patch) {
+  uiPrefChain = uiPrefChain.then(async () => {
+    const ui = Object.assign({}, (state.settings && state.settings.ui) || {}, patch);
+    state.settings = Object.assign({}, state.settings, { ui });
+    try {
+      const saved = await api('PUT', '/settings', { ui });
+      state.settings = Object.assign({}, state.settings, saved);
+    } catch (_) { /* 数据被锁定等情况下静默失败，localStorage 缓存仍生效 */ }
+    return ui;
+  });
+  return uiPrefChain;
 }
 
 async function api(method, path, body) {

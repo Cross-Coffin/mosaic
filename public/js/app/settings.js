@@ -50,9 +50,14 @@ function syncSettingsUI() {
 function onVolumeInput(kind, value) {
   const key = kind === 'alarm' ? ALARM_VOLUME_KEY : ACH_VOLUME_KEY;
   saveVolumePct(key, value);
-  saveUiPref({ [volumePrefKey(kind)]: readVolumePct(key) });
   syncSettingsUI();
   if (kind === 'alarm') applyAlarmVolumeLive();
+}
+
+// 拖动过程只改本地缓存与实时音量，松手（change）才提交到数据层，避免每次 input 都发 PUT
+function onVolumeCommit(kind) {
+  const key = kind === 'alarm' ? ALARM_VOLUME_KEY : ACH_VOLUME_KEY;
+  saveUiPref({ [volumePrefKey(kind)]: readVolumePct(key) });
 }
 
 // ---------- 数据备份：导出全部数据 / 导入恢复 ----------
@@ -178,6 +183,6 @@ function closeSettingsModal(restoreFocus = true) {
 }
 
 export {
-  settingsReturnFocus, SETTINGS_VOLUMES, syncSettingsUI, onVolumeInput, openSettingsModal, closeSettingsModal,
+  settingsReturnFocus, SETTINGS_VOLUMES, syncSettingsUI, onVolumeInput, onVolumeCommit, openSettingsModal, closeSettingsModal,
   exportAllData, chooseImportFile, onImportFileChosen, confirmImportData, resetImportConfirm, applyPersistedUi,
 };
