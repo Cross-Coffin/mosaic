@@ -1,4 +1,4 @@
-﻿// Mosaic 统计：按时间范围聚合完成率、类型/象限分布、计划/完成时长、每日趋势与情绪关联
+// Mosaic 统计：按时间范围聚合完成率、类型/象限分布、计划/完成时长、每日趋势与情绪关联
 'use strict';
 
 const { store } = require('./store');
@@ -25,7 +25,8 @@ function computeStats(days = 30) {
   const from = span ? dateStrDaysAgo(span) : '';
   const inPeriod = (dateStr) => (!from || dateStr >= from) && dateStr <= today;
 
-  const events = store.events.filter((ev) => inPeriod(eventStartDay(ev)));
+  // 成就事件是派生记录，不进入数据统计（只在日历与拼图里出现）
+  const events = store.events.filter((ev) => !ev.achievementKind && inPeriod(eventStartDay(ev)));
   const total = events.length;
   const completed = events.filter((e) => e.completed).length;
   const pending = total - completed;

@@ -17,6 +17,7 @@ module.exports = function handleSearch({ method, url, res }) {
 
   const items = [];
   for (const ev of store.events) {
+    if (ev.achievementKind) continue; // 成就事件不参与搜索
     if (includesQ(ev.title, q) || includesQ(ev.description, q) || includesQ(ev.location, q)) {
       const start = String(ev.start || '');
       const when = start ? `${start.slice(0, 10)}${ev.allDay ? ' 全天' : ' ' + start.slice(11, 16)}` : '';

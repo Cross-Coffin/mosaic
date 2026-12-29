@@ -241,6 +241,47 @@
             <span class="view-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
           </div>
         </header>
+        <!-- 拼图：完成当天的心情色与成就金色 -->
+        <section class="stat-panel mosaic-panel" id="mosaic-section" aria-labelledby="mosaic-title">
+          <div class="mosaic-head">
+            <div class="mosaic-heading">
+              <h2 id="mosaic-title">拼图</h2>
+              <span class="panel-en">MOSAIC</span>
+            </div>
+            <div class="mosaic-controls">
+              <div class="mosaic-ranges" role="group" aria-label="拼图周期">
+                <button type="button" class="range-btn" data-mosaic-range="week" aria-pressed="false">周</button>
+                <button type="button" class="range-btn is-active" data-mosaic-range="month" aria-pressed="true">月</button>
+                <button type="button" class="range-btn" data-mosaic-range="year" aria-pressed="false">年</button>
+              </div>
+              <div class="mosaic-nav" role="group" aria-label="翻页">
+                <button type="button" class="mosaic-nav-btn" id="mosaic-prev" aria-label="上一周期">‹</button>
+                <span class="mosaic-period" id="mosaic-period" aria-live="polite"></span>
+                <button type="button" class="mosaic-nav-btn" id="mosaic-next" aria-label="下一周期">›</button>
+              </div>
+              <button type="button" class="btn ghost mosaic-export-btn" id="mosaic-export">导出 PNG</button>
+            </div>
+          </div>
+          <div class="mosaic-canvas" id="mosaic-canvas"></div>
+          <div class="mosaic-foot">
+            <div class="mosaic-legend" id="mosaic-legend"></div>
+            <div class="mosaic-summary" id="mosaic-summary"></div>
+          </div>
+        </section>
+        <div class="stat-panel hall-panel" id="hall-panel">
+          <div class="panel-head">
+            <div class="hall-head-left">
+              <h2>陈列馆</h2>
+              <span class="panel-en">HALL OF FAME</span>
+            </div>
+            <div class="hall-head-side">
+              <span class="hall-count-pill" id="hall-count-pill">0 座</span>
+              <button type="button" class="hall-enter-btn" id="hall-pick-quick" title="选择展示在预览的 4 座奖杯">挑选展示</button>
+              <button type="button" class="hall-enter-btn" data-open-hall="list">进入陈列馆<span aria-hidden="true">→</span></button>
+            </div>
+          </div>
+          <div class="hall-preview" id="hall-preview"></div>
+        </div>
         <div class="stat-cards" id="stat-cards"></div>
         <div class="stat-panels stat-panels-extra">
           <div class="stat-panel">
@@ -273,20 +314,6 @@
             </div>
             <div id="stat-quadrant" class="bar-chart"></div>
           </div>
-        </div>
-        <div class="stat-panel hall-panel" id="hall-panel">
-          <div class="panel-head">
-            <div class="hall-head-left">
-              <h2>陈列馆</h2>
-              <span class="panel-en">HALL OF FAME</span>
-            </div>
-            <div class="hall-head-side">
-              <span class="hall-count-pill" id="hall-count-pill">0 座</span>
-              <button type="button" class="hall-enter-btn" id="hall-pick-quick" title="选择展示在预览的 4 座奖杯">挑选展示</button>
-              <button type="button" class="hall-enter-btn" data-open-hall="list">进入陈列馆<span aria-hidden="true">→</span></button>
-            </div>
-          </div>
-          <div class="hall-preview" id="hall-preview"></div>
         </div>
       </section>
     </main>

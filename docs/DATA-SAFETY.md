@@ -1,6 +1,6 @@
 # Mosaic 数据安全说明（v1.2.0）
 
-Mosaic 的数据都在本机 `data/`（打包后是 exe 旁的 `data/`）。本文说明 v1.1.0 起数据层怎么防止「写坏 / 写丢 / 被空数据覆盖」，以及出问题时怎么恢复；v1.2.0 起新增回收站（`trash.json`）。
+Mosaic 的数据都在本机 `data/`（打包后是 exe 旁的 `data/`）。本文说明 v1.1.0 起数据层怎么防止「写坏 / 写丢 / 被空数据覆盖」，以及出问题时怎么恢复；v1.2.0 起新增回收站（`trash.json`）；v1.4.0 起数据格式为 schemaVersion 3（事件完成时间 `completedAt` 与自动派生的只读成就记录）。
 
 ## 目录里有什么
 
@@ -12,7 +12,7 @@ Mosaic 的数据都在本机 `data/`（打包后是 exe 旁的 `data/`）。本�
 | `backups/pre-import-<时间戳>.json` | 每次「导入恢复」前对当前全部数据的完整快照，保留最近 10 份 |
 | `<name>.json.corrupt-<时间戳>` | 解析失败或结构不符（数组期望却读到对象 / null，或反之）时被隔离保留的坏文件（永不删除，供人工抢救） |
 | `<name>.json.locked` | 隔离后的持久锁定标记：有这个标记就拒绝写这个资源 |
-| `meta.json` | 数据格式版本 `schemaVersion`（当前 2）与更新时间 |
+| `meta.json` | 数据格式版本 `schemaVersion`（当前 3）与更新时间 |
 
 ## 写入流程
 
@@ -38,8 +38,8 @@ Mosaic 的数据都在本机 `data/`（打包后是 exe 旁的 `data/`）。本�
 
 - **导出全部数据**：调用 `GET /api/backup`，浏览器下载 `mosaic-backup-<YYYYMMDD-HHmm>.json`。内容为 `{ format: 'mosaic-backup', app, schemaVersion, exportedAt, warnings, data: { events, goals, moods, settings, trash } }`。若当前有被隔离的资源，`warnings` 会带上原因。
 - **导入恢复**：选择备份文件 → 界面显示「日程 N · 目标 N · 情绪 N」摘要与「取消 / 确认恢复」→ 确认后调用 `POST /api/backup`：
-  - 校验 `format`、`schemaVersion`（高于当前程序支持版本直接 400 拒绝）、四类数据存在、每条记录的基本字段（事件 id/title/start/end；目标 id/title/milestones；情绪 id/date/mood；回收站条目为合法对象）。
-  - 校验通过 → 先把当前全部数据存一份 `backups/pre-import-*.json` 快照 → 清锁定标记 → 整库替换 → 五个文件落盘 → 写 `meta.json` → 前端 `refresh()` 重读并关闭设置浮层。旧备份没有 `trash` 时补 `[]`（不会清掉现有数据之外的东西——整库替换语义不变）。
+  - 校验 `format`、`schemaVersion`（高于当前程序支持版本直接 400 拒绝）、四类数据存在、每条记录的基本字段（事件 id/title/start/end；目标 id/title/milestones；情绪 id/date/mood；回收站条目为合法对象）。v3 起事件还可带 `completedAt`（字符串）与成就字段：`achievementKind` 只允许 `'milestone'` / `'goal'`，`achievementKind` 存在时 `achievementRefId` 必须是非空字符串；成就记录若混进回收站，恢复接口直接 400 拒绝。
+  - 校验通过 → 先把当前全部数据存一份 `backups/pre-import-*.json` 快照 → 清锁定标记 → 整库替换（走 `migrateData` 升级到 v3）→ 五个文件落盘 → 写 `meta.json` → `syncAchievements()` 对账修复成就记录 → 前端 `refresh()` 重读并关闭设置浮层。旧备份没有 `trash` 时补 `[]`；旧备份没有 `completedAt` 与成就记录时分别由 v3 迁移和导入后对账自动补齐（整库替换语义不变）。
   - 任何一步失败：内存与文件尽力回滚到导入前，错误信息里给出快照文件名。
 - 导入是**整库替换**（不是合并）：备份里没有的数据会被清掉，这正是「恢复到某天」的语义。
 
@@ -50,6 +50,7 @@ Mosaic 的数据都在本机 `data/`（打包后是 exe 旁的 `data/`）。本�
 - v1 迁移内容：事件补 `completed`（默认 false）、`deferredDates`（默认 []）、`reminderTracks`（默认 null）；目标补 `milestones`（默认 []）、`done`/`archived`（默认 false）；设置补 `DEFAULT_SETTINGS` 缺省字段并保证 `hallFeatured` 是数组。
 - v1 的补缺省是幂等的，导入时对任何版本的备份都会先补一遍缺失字段（不覆盖已有值），因此字段不全的旧备份也能安全导入。
 - v2 迁移：补 `trash: []`；把 `settings.ui` 用 `DEFAULT_UI`（`alarmVolume` / `achievementVolume` / `sidebarWidth` / `lastEventType` 均为 `null`）补齐，旧的 `localStorage` 偏好由前端在首屏读到服务端 `null` 时继续沿用。
+- v3 迁移：给已 `completed` 但没有 `completedAt` 的事件按 `updatedAt → createdAt → 当前时间` 补上完成时间（已有的不动、未完成的不补）；再用 [achievements.js](../server/achievements.js) 的纯函数对账从已达成目标 / 已完成里程碑重建只读成就记录（重复或非法的派生记录被清理）。迁移与对账都幂等，重复启动 / 导入不会让成就翻倍。成就记录存在 `events.json` 里，跟随事件的 `.bak`、日备份、快照与备份包一起保护，没有新增数据文件。
 - 迁移落盘前同样会生成 `.bak` 与当日 `backups/` 备份，原始旧文件不会被直接丢掉。
 
 ## 回收站（v1.2.0）
@@ -58,6 +59,7 @@ Mosaic 的数据都在本机 `data/`（打包后是 exe 旁的 `data/`）。本�
 - 保留 **30 天**（`TRASH_RETENTION_DAYS`）；读取 `GET /api/trash` 时惰性清理过期条目并落盘（没有定时器，不读就不会清理）。
 - 恢复时若原集合已存在同 `id` 返回 409，不会覆盖新记录；彻底删除与清空不可恢复。
 - 回收站随导出/导入一起走，因此导入一份旧备份会同时替换掉当前回收站（整库替换语义）。
+- 成就记录是派生数据，从不进入回收站：删除日程/目标的接口对成就记录返回 400；目标删除后其成就在对账时移除，目标从回收站恢复后按原 `achievedAt` / `doneAt` 重新生成。
 - 说明：回收站只保护应用内的删除操作；磁盘文件损坏仍由 `.bak`、日备份与损坏隔离负责。
 
 ## 自动化测试
@@ -67,4 +69,4 @@ cd E:\DS\WORK\mosaic
 & D:\nodejs\node.exe --test
 ```
 
-测试全部在系统临时目录建独立数据目录，不读写项目 `data/`，也不会碰 `mosaic_demo/`。覆盖：首次启动建库、`.bak` 与日备份、损坏隔离与持久锁定、迁移与 `.bak` 保留、备份路由（含隔离恢复通道）、API 导出/导入（校验失败不改数据、导入前快照、旧版本备份导入）、日期工具、提醒排程纯函数。
+测试全部在系统临时目录建独立数据目录，不读写项目 `data/`，也不会碰 `mosaic_demo/`。覆盖：首次启动建库、`.bak` 与日备份、损坏隔离与持久锁定、迁移与 `.bak` 保留、备份路由（含隔离恢复通道）、API 导出/导入（校验失败不改数据、导入前快照、旧版本备份导入）、日期工具、提醒排程纯函数，以及成就记录的对账、只读保护、v2→v3 迁移与 `completedAt` 行为（`test/achievements.test.js`）。
