@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -143,6 +143,61 @@ test('migrateData：从 v0 到当前版本，补缺省并忽略非法结构', ()
     assert.equal(out.settings.userName, '我');
     assert.deepEqual(out.trash, []);
     assert.deepEqual(out.settings.ui, { alarmVolume: null, achievementVolume: null, sidebarWidth: null, lastEventType: null });
+  } finally {
+    rmDir(dir);
+  }
+});
+
+test('结构不符（数组期望却读到对象/null、设置期望对象却读到数组）同样隔离锁定，不覆盖原文件', () => {
+  const dir = makeTempDataDir();
+  try {
+    fs.writeFileSync(path.join(dir, 'events.json'), JSON.stringify({ not: 'an array' }), 'utf8');
+    fs.writeFileSync(path.join(dir, 'goals.json'), 'null', 'utf8');
+    fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify([1, 2]), 'utf8');
+    const s = freshStore(dir);
+    assert.deepEqual(s.store.events, []);
+    assert.deepEqual(s.store.goals, []);
+    assert.equal(s.store.settings.weekStart, 1); // 设置回退默认值
+
+    const health = s.getDataHealth();
+    assert.deepEqual(health.locked.map((x) => x.file).sort(), ['events.json', 'goals.json', 'settings.json']);
+
+    // 原始字节保留在隔离文件里，原文件路径不再存在
+    const corruptEvents = fs.readdirSync(dir).filter((n) => n.startsWith('events.json.corrupt-'));
+    assert.equal(corruptEvents.length, 1);
+    assert.equal(fs.readFileSync(path.join(dir, corruptEvents[0]), 'utf8'), JSON.stringify({ not: 'an array' }));
+    const corruptGoals = fs.readdirSync(dir).filter((n) => n.startsWith('goals.json.corrupt-'));
+    assert.equal(corruptGoals.length, 1);
+    assert.equal(fs.readFileSync(path.join(dir, corruptGoals[0]), 'utf8'), 'null');
+    const corruptSettings = fs.readdirSync(dir).filter((n) => n.startsWith('settings.json.corrupt-'));
+    assert.equal(corruptSettings.length, 1);
+    assert.equal(fs.existsSync(path.join(dir, 'events.json')), false);
+    assert.equal(fs.existsSync(path.join(dir, 'settings.json')), false);
+
+    // 锁定资源拒绝写入；未受影响的资源照常写
+    for (const r of ['events', 'goals', 'settings']) {
+      assert.throws(() => s.persist(r), (e) => e.code === 'DATA_QUARANTINED');
+    }
+    s.store.moods.push({ id: 'm1', date: '2026-12-29', mood: 'happy' });
+    s.persist('moods');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'moods.json'), 'utf8'))[0].id, 'm1');
+  } finally {
+    rmDir(dir);
+  }
+});
+
+test('空数组 [] 与空对象 {} 是合法结构，不会被隔离', () => {
+  const dir = makeTempDataDir();
+  try {
+    fs.writeFileSync(path.join(dir, 'events.json'), '[]', 'utf8');
+    fs.writeFileSync(path.join(dir, 'settings.json'), '{}', 'utf8');
+    const s = freshStore(dir);
+    assert.deepEqual(s.store.events, []);
+    assert.equal(s.store.settings.weekStart, 1);
+    assert.equal(s.getDataHealth().locked.length, 0);
+    s.store.events.push({ id: 'e1', title: 'ok', start: '2026-12-29T09:00', end: '2026-12-29T10:00' });
+    s.persist('events');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'events.json'), 'utf8')).length, 1);
   } finally {
     rmDir(dir);
   }

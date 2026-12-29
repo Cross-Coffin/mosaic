@@ -12,26 +12,36 @@
 
 const http = require('http');
 const { DATA_DIR } = require('./server/store');
-const { sendJson, serveStatic, parseRoute } = require('./server/http');
+const { sendJson, serveStatic, parseRoute, applySecurityHeaders } = require('./server/http');
 const routes = require('./server/routes');
+const { getHealthInfo } = routes.health;
 
 const PORT = Number(process.env.PORT || 8730);
 const HOST = process.env.HOST || '127.0.0.1';
 
-const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-  const seg = parseRoute(url.pathname);
-  const method = req.method;
-
-  // 静态资源（public/ 下的页面、样式、脚本、图标）
-  if (seg[0] !== 'api') {
-    if (method !== 'GET' && method !== 'HEAD') {
-      res.writeHead(405); res.end('Method Not Allowed'); return;
-    }
-    return serveStatic(res, url.pathname);
-  }
-
+async function handleRequest(req, res) {
+  applySecurityHeaders(res);
+  // 实例 token：Electron 轮询提醒时校验，确认仍是启动时握手的那一个本地服务
+  res.setHeader('X-Mosaic-Instance', getHealthInfo().instanceId);
+  let url;
   try {
+    url = new URL(req.url || '/', 'http://localhost');
+  } catch (_) {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Bad Request');
+    return;
+  }
+  const seg = parseRoute(url.pathname);
+  const method = req.method || 'GET';
+  try {
+    // 静态资源（public/ 下的页面、样式、脚本、图标）
+    if (seg[0] !== 'api') {
+      if (method !== 'GET' && method !== 'HEAD') {
+        res.writeHead(405); res.end('Method Not Allowed'); return;
+      }
+      return serveStatic(res, url.pathname, method === 'HEAD');
+    }
+
     const handler = routes[seg[1]];
     if (handler) {
       const handled = await handler({
@@ -45,22 +55,42 @@ const server = http.createServer(async (req, res) => {
     }
     return sendJson(res, 404, { error: '未知接口' });
   } catch (e) {
+    if (res.headersSent) {
+      try { res.end(); } catch (_) { /* ignore */ }
+      return;
+    }
+    if (e && e.message === 'invalid json') return sendJson(res, 400, { error: '请求体不是有效的 JSON' });
+    if (e && e.message === 'body too large') return sendJson(res, 413, { error: '请求体过大' });
     console.error('[mosaic] 请求处理错误:', e);
     return sendJson(res, 500, { error: e.message || '服务器内部错误' });
   }
-});
+}
+
+// 每次 startServer() 都创建独立的 http.Server：端口冲突换端口、或测试里另起实例时互不影响
+function createServer() {
+  return http.createServer(handleRequest);
+}
 
 function startServer(port = PORT, host = HOST) {
+  const server = createServer();
   return new Promise((resolve, reject) => {
-    const srv = server.listen(port, host, () => {
+    const onError = (err) => {
+      server.removeListener('listening', onListening);
+      reject(err);
+    };
+    const onListening = () => {
+      server.removeListener('error', onError);
       console.log('────────────────────────────────────────');
       console.log('  MOSAIC');
       console.log(`  已启动： http://${host}:${port}`);
       console.log('  数据目录：', DATA_DIR);
       console.log('────────────────────────────────────────');
-      resolve(srv);
-    });
-    srv.on('error', reject);
+      resolve(server);
+    };
+    server.once('error', onError);
+    server.once('listening', onListening);
+    // EADDRINUSE 等监听错误后可以再次 listen 其它端口（Electron 握手失败换端口依赖这一点）
+    server.listen(port, host);
   });
 }
 
@@ -72,4 +102,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { server, startServer, PORT, HOST, DATA_DIR };
+module.exports = { createServer, startServer, PORT, HOST, DATA_DIR };

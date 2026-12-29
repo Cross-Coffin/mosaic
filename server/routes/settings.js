@@ -3,6 +3,7 @@
 
 const { store, persist } = require('../store');
 const { sendJson, readBody } = require('../http');
+const { isValidTimeStr, LIMITS } = require('../dates');
 
 // 界面偏好：只接受已知字段与合法范围，未知/非法值丢弃，缺省字段用默认值补齐
 const DEFAULT_UI = { alarmVolume: null, achievementVolume: null, sidebarWidth: null, lastEventType: null };
@@ -24,10 +25,22 @@ module.exports = async function handleSettings({ method, req, res }) {
   if (method === 'GET') return sendJson(res, 200, store.settings);
   if (method === 'PUT') {
     const b = await readBody(req);
-    const prevUi = store.settings.ui;
-    store.settings = Object.assign({}, store.settings, b || {});
-    store.settings.ui = sanitizeUi(b && b.ui, prevUi);
-    if (b && Object.prototype.hasOwnProperty.call(b, 'hallFeatured')) {
+    if (!b || typeof b !== 'object' || Array.isArray(b)) {
+      return sendJson(res, 400, { error: '请求体格式不正确' });
+    }
+    const prev = store.settings;
+    const prevUi = prev.ui;
+    // 白名单合并：未知键一律丢弃，已知字段按各自规则校验，非法值保留原值
+    const next = Object.assign({}, prev);
+    if (typeof b.userName === 'string') {
+      const name = b.userName.trim();
+      if (name && name.length <= LIMITS.userName) next.userName = name;
+    }
+    if (b.weekStart === 0 || b.weekStart === 1) next.weekStart = b.weekStart;
+    if (isValidTimeStr(b.workStart)) next.workStart = b.workStart;
+    if (isValidTimeStr(b.workEnd)) next.workEnd = b.workEnd;
+    next.ui = sanitizeUi(Object.prototype.hasOwnProperty.call(b, 'ui') ? b.ui : undefined, prevUi);
+    if (Object.prototype.hasOwnProperty.call(b, 'hallFeatured')) {
       const raw = Array.isArray(b.hallFeatured) ? b.hallFeatured : [];
       const ids = [];
       for (const v of raw) {
@@ -36,8 +49,9 @@ module.exports = async function handleSettings({ method, req, res }) {
         ids.push(v);
         if (ids.length >= 4) break;
       }
-      store.settings.hallFeatured = ids;
+      next.hallFeatured = ids;
     }
+    store.settings = next;
     persist('settings');
     return sendJson(res, 200, store.settings);
   }

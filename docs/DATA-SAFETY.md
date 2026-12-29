@@ -10,7 +10,7 @@ Mosaic 的数据都在本机 `data/`（打包后是 exe 旁的 `data/`）。本�
 | `<name>.json.bak` | 上一版（每次成功写入前自动保留） |
 | `backups/<name>.<YYYY-MM-DD>.json` | 每日备份：每天**第一次**写入前复制一份，保留最近 **14** 天 |
 | `backups/pre-import-<时间戳>.json` | 每次「导入恢复」前对当前全部数据的完整快照，保留最近 10 份 |
-| `<name>.json.corrupt-<时间戳>` | 解析失败时被隔离保留的坏文件（永不删除，供人工抢救） |
+| `<name>.json.corrupt-<时间戳>` | 解析失败或结构不符（数组期望却读到对象 / null，或反之）时被隔离保留的坏文件（永不删除，供人工抢救） |
 | `<name>.json.locked` | 隔离后的持久锁定标记：有这个标记就拒绝写这个资源 |
 | `meta.json` | 数据格式版本 `schemaVersion`（当前 2）与更新时间 |
 
@@ -24,6 +24,7 @@ Mosaic 的数据都在本机 `data/`（打包后是 exe 旁的 `data/`）。本�
 ## 解析失败 / 损坏
 
 - 启动加载时 `JSON.parse` 失败：坏文件改名为 `<name>.json.corrupt-<时间戳>`（保留原内容），写入 `<name>.json.locked`。
+- JSON 语法合法但结构不符（`events/goals/moods/trash` 期望数组却读到对象或 `null`；`settings` 期望对象却读到数组）：同样隔离并锁定，不会把错误结构当空库返回后覆盖。
 - 该资源在**本进程**被标为锁定：`persist()` 抛 `DATA_QUARANTINED`，接口返回 500 带原因，**不会把空数据写回去覆盖**。
 - 其它资源不受影响，仍可正常读写。
 - **重启后**看到 `.locked` 标记仍然保持锁定（不会因为正式文件不存在就当成空库）。

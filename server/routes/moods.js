@@ -2,7 +2,7 @@
 'use strict';
 
 const { store, persist, uid, now } = require('../store');
-const { todayStr, localTimeStr, timeFromIso, dateStrDaysAgo, sortMoods } = require('../dates');
+const { todayStr, localTimeStr, timeFromIso, dateStrDaysAgo, sortMoods, validateMoodBody, LIMITS } = require('../dates');
 const { sendJson, readBody } = require('../http');
 const { moveToTrash } = require('./trash');
 
@@ -20,11 +20,12 @@ module.exports = async function handleMoods({ method, id, url, req, res }) {
 
   if (method === 'POST' && !id) {
     const b = await readBody(req);
+    const problem = validateMoodBody(b);
+    if (problem) return sendJson(res, 400, { error: problem });
     const date = b.date || todayStr();
     const mood = b.mood;
-    if (!mood) return sendJson(res, 400, { error: '情绪不能为空' });
     // 「其他」心情可选一个额外表情：只存短 id，文案与配色在前端 EXTRA_MOODS 里维护
-    const extra = mood === 'other' ? String(b.extra || '').trim().slice(0, 24) : '';
+    const extra = mood === 'other' ? String(b.extra || '').trim().slice(0, LIMITS.moodExtra) : '';
     // 一天可多次记录：每次新增一条（便签随笔），不覆盖
     const entry = {
       id: uid(),

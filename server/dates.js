@@ -42,10 +42,73 @@ function sortMoods(list) {
   });
 }
 
-// 事件请求体校验：标题非空字符串 + start/end 为字符串
+// 与前端保持一致的枚举 / 长度上限（public/js/shared/util.js 的 TYPE_LABEL、core.js 的 MOODS / EXTRA_MOODS）
+const EVENT_TYPES = ['work', 'study', 'life', 'health', 'other'];
+const MOOD_IDS = ['happy', 'calm', 'neutral', 'sad', 'angry', 'anxious', 'excited', 'proud', 'loved', 'wronged', 'tired', 'healed', 'other'];
+const EXTRA_MOOD_IDS = ['excited', 'proud', 'loved', 'wronged', 'tired', 'healed'];
+const LIMITS = { eventTitle: 120, eventDescription: 2000, eventLocation: 120, moodNote: 1000, moodExtra: 24, userName: 40 };
+
+// 严格日期：YYYY-MM-DD 且必须是真实存在的日历日期（拒绝 2026-02-30 这类）
+function isValidDateStr(s) {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y, m, d] = s.split('-').map(Number);
+  if (y < 1900 || y > 9999 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+}
+
+// HH:mm（24 小时制）
+function isValidTimeStr(s) {
+  return typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+}
+
+// 事件 start/end 存本地时间 "YYYY-MM-DDTHH:mm"（兼容旧数据的 ":ss"）；非法返回 NaN
+function parseLocalDateTime(s) {
+  if (typeof s !== 'string') return NaN;
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(s);
+  if (!m) return NaN;
+  const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]), h = Number(m[4]), mi = Number(m[5]), sec = m[6] ? Number(m[6]) : 0;
+  if (h > 23 || mi > 59 || sec > 59) return NaN;
+  const dt = new Date(y, mo - 1, d, h, mi, sec, 0);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d || dt.getHours() !== h || dt.getMinutes() !== mi) return NaN;
+  return dt.getTime();
+}
+
+// 事件请求体校验：合法返回 null，否则返回中文错误说明
+function validateEventBody(b) {
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return '请求体格式不正确';
+  if (typeof b.title !== 'string' || b.title.trim() === '') return '标题不能为空';
+  if (b.title.trim().length > LIMITS.eventTitle) return `标题不能超过 ${LIMITS.eventTitle} 字`;
+  const startMs = parseLocalDateTime(b.start);
+  if (Number.isNaN(startMs)) return '开始时间格式不正确';
+  const endMs = parseLocalDateTime(b.end);
+  if (Number.isNaN(endMs)) return '结束时间格式不正确';
+  if (endMs <= startMs) return '结束时间需晚于开始时间';
+  if (b.type !== undefined && b.type !== null && b.type !== '' && !EVENT_TYPES.includes(b.type)) return '日程类型不合法';
+  for (const [key, label, max] of [['description', '描述', LIMITS.eventDescription], ['location', '地点', LIMITS.eventLocation]]) {
+    const v = b[key];
+    if (v === undefined || v === null) continue;
+    if (typeof v !== 'string') return `${label}格式不正确`;
+    if (v.trim().length > max) return `${label}不能超过 ${max} 字`;
+  }
+  return null;
+}
+
 function isValidEventBody(b) {
-  return !!b && typeof b.title === 'string' && b.title.trim() !== '' &&
-    typeof b.start === 'string' && typeof b.end === 'string';
+  return validateEventBody(b) === null;
+}
+
+// 情绪请求体校验：合法返回 null，否则返回中文错误说明
+function validateMoodBody(b) {
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return '请求体格式不正确';
+  if (b.date !== undefined && b.date !== null && b.date !== '' && !isValidDateStr(b.date)) return '日期格式不正确';
+  if (typeof b.mood !== 'string' || !MOOD_IDS.includes(b.mood)) return '情绪不合法';
+  if (b.note !== undefined && b.note !== null && typeof b.note !== 'string') return '便签格式不正确';
+  if (typeof b.note === 'string' && b.note.trim().length > LIMITS.moodNote) return `便签不能超过 ${LIMITS.moodNote} 字`;
+  if (b.mood === 'other' && b.extra !== undefined && b.extra !== null && b.extra !== '') {
+    if (typeof b.extra !== 'string' || !EXTRA_MOOD_IDS.includes(b.extra.trim())) return '心情标签不合法';
+  }
+  return null;
 }
 
 function eventStartDay(ev) {
@@ -75,5 +138,8 @@ function isDeferredOnDate(ev, ds) {
 
 module.exports = {
   pad2, todayStr, localTimeStr, timeFromIso, dateStrDaysAgo, sortMoods,
-  isValidEventBody, eventStartDay, eventEndDay, isMultiDaySpan, eventOnDate, isDeferredOnDate,
+  EVENT_TYPES, MOOD_IDS, EXTRA_MOOD_IDS, LIMITS,
+  isValidDateStr, isValidTimeStr, parseLocalDateTime,
+  validateEventBody, isValidEventBody, validateMoodBody,
+  eventStartDay, eventEndDay, isMultiDaySpan, eventOnDate, isDeferredOnDate,
 };

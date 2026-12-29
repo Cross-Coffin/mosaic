@@ -126,6 +126,27 @@ function readLockMarker(file) {
   }
 }
 
+// 把损坏 / 结构不符的文件改名保留（绝不删除），再写锁定标记；返回 fallback 供内存暂用
+function quarantineCorrupt(file, fallback, reason) {
+  let quarantinedTo = null;
+  const stamp = localStamp();
+  let target = `${file}.corrupt-${stamp}`;
+  let i = 1;
+  while (fs.existsSync(target)) target = `${file}.corrupt-${stamp}-${i++}`;
+  try {
+    fs.renameSync(file, target);
+    quarantinedTo = target;
+  } catch (re) {
+    console.error(`[mosaic] 隔离损坏文件 ${path.basename(file)} 失败：${re.message}`);
+  }
+  const message = quarantinedTo
+    ? `数据文件 ${path.basename(file)} ${reason}，已隔离为 ${path.basename(quarantinedTo)}；为避免覆盖，该资源已暂停写入`
+    : `数据文件 ${path.basename(file)} ${reason}且隔离失败（原文件保留）；为避免覆盖，该资源已暂停写入`;
+  lockResource(file, { quarantinedTo, message });
+  console.error(`[mosaic] ${message}`);
+  return fallback;
+}
+
 function loadJson(file, fallback) {
   // 之前进程隔离过、还没恢复：保持锁定，避免把空数据写回去
   const marker = readLockMarker(file);
@@ -148,28 +169,24 @@ function loadJson(file, fallback) {
     console.error(`[mosaic] ${message}`);
     return fallback;
   }
+  let parsed;
   try {
-    return JSON.parse(text);
+    parsed = JSON.parse(text);
   } catch (e) {
     // 坏文件改名保留（绝不删除），再写锁定标记
-    let quarantinedTo = null;
-    const stamp = localStamp();
-    let target = `${file}.corrupt-${stamp}`;
-    let i = 1;
-    while (fs.existsSync(target)) target = `${file}.corrupt-${stamp}-${i++}`;
-    try {
-      fs.renameSync(file, target);
-      quarantinedTo = target;
-    } catch (re) {
-      console.error(`[mosaic] 隔离损坏文件 ${path.basename(file)} 失败：${re.message}`);
-    }
-    const message = quarantinedTo
-      ? `数据文件 ${path.basename(file)} 解析失败，已隔离为 ${path.basename(quarantinedTo)}；为避免覆盖，该资源已暂停写入`
-      : `数据文件 ${path.basename(file)} 解析失败且隔离失败（原文件保留）；为避免覆盖，该资源已暂停写入`;
-    lockResource(file, { quarantinedTo, message });
-    console.error(`[mosaic] ${message}（${e.message}）`);
-    return fallback;
+    console.error(`[mosaic] 数据文件 ${path.basename(file)} 解析失败：${e.message}`);
+    return quarantineCorrupt(file, fallback, '解析失败');
   }
+  // 语法合法但结构不符（例如 events.json 是 {}、null、"..."）同样隔离并锁定，
+  // 否则后续 persist 会把错误形状的数据写回文件，或让业务代码在 null.filter 处崩溃。
+  const expectArray = Array.isArray(fallback);
+  const shapeOk = expectArray
+    ? Array.isArray(parsed)
+    : (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed));
+  if (!shapeOk) {
+    return quarantineCorrupt(file, fallback, `数据结构不符（期望${expectArray ? '数组' : '对象'}）`);
+  }
+  return parsed;
 }
 
 // 导入恢复时调用：清掉锁定标记，允许重新写入（调用方负责先校验备份内容）
@@ -291,11 +308,15 @@ function writeMeta() {
 
 // ---------- 启动载入 ----------
 
+const loadedSettings = loadJson(path.join(DATA_DIR, FILES.settings), {});
 const store = {
   events: loadJson(path.join(DATA_DIR, FILES.events), []),
   goals: loadJson(path.join(DATA_DIR, FILES.goals), []),
   moods: loadJson(path.join(DATA_DIR, FILES.moods), []),
-  settings: Object.assign({}, DEFAULT_SETTINGS, loadJson(path.join(DATA_DIR, FILES.settings), {})),
+  settings: Object.assign({}, DEFAULT_SETTINGS, loadedSettings, {
+    ui: Object.assign({}, DEFAULT_UI,
+      loadedSettings.ui && typeof loadedSettings.ui === 'object' && !Array.isArray(loadedSettings.ui) ? loadedSettings.ui : {}),
+  }),
   trash: loadJson(path.join(DATA_DIR, FILES.trash), []),
 };
 

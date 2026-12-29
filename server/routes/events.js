@@ -2,7 +2,7 @@
 'use strict';
 
 const { store, persist, uid, now } = require('../store');
-const { todayStr, isValidEventBody, isMultiDaySpan, eventStartDay, eventEndDay } = require('../dates');
+const { todayStr, validateEventBody, isMultiDaySpan, eventStartDay, eventEndDay } = require('../dates');
 const {
   REMINDER_LEAD_DEFAULT_MIN, SNOOZE_MAX_MIN,
   clampReminderLead, buildReminderTracks, initialReminderFields,
@@ -42,7 +42,8 @@ module.exports = async function handleEvents({ method, id, sub, subId, url, req,
 
   if (method === 'POST' && !id) {
     const b = await readBody(req);
-    if (!isValidEventBody(b)) return sendJson(res, 400, { error: '标题/时间不完整' });
+    const problem = validateEventBody(b);
+    if (problem) return sendJson(res, 400, { error: problem });
     const conflicts = findConflicts(b.start, b.end, null);
     const ev = {
       id: uid(),
@@ -76,7 +77,8 @@ module.exports = async function handleEvents({ method, id, sub, subId, url, req,
     const idx = store.events.findIndex((e) => e.id === id);
     if (idx < 0) return sendJson(res, 404, { error: '事件不存在' });
     const b = await readBody(req);
-    if (!isValidEventBody(b)) return sendJson(res, 400, { error: '标题/时间不完整' });
+    const problem = validateEventBody(b);
+    if (problem) return sendJson(res, 400, { error: problem });
     const conflicts = findConflicts(b.start, b.end, id);
     const prev = store.events[idx];
     const nextEnabled = b.reminderEnabled !== undefined ? !!b.reminderEnabled : !!prev.reminderEnabled;
