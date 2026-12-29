@@ -67,7 +67,7 @@ function renderToday() {
     $(`#${key}-list`).innerHTML = q[key].length
       ? q[key].map((e) => `
         <div class="quad-item ${e.completed ? 'done' : ''}" data-id="${e.id}" data-edit="${e.id}" role="button" tabindex="0" title="点击编辑事件">
-          <span class="chk" data-complete="${e.id}" role="checkbox" aria-checked="${e.completed}" aria-label="标记为已完成：${escapeHtml(e.title)}"></span>
+          <span class="chk" data-complete="${e.id}" role="checkbox" tabindex="0" aria-checked="${e.completed}" aria-label="标记为已完成：${escapeHtml(e.title)}"></span>
           <span class="t">${escapeHtml(e.title)}</span>
           ${reminderQuadBadge(e)}
           <span class="tm ${isMultiDayEvent(e) ? 'tm-multi' : ''}">${quadTm(e)}</span>
@@ -109,7 +109,7 @@ function renderToday() {
         </div>
         <div class="tl-side">
           ${deferBtn}
-          <span class="tl-done ${e.completed ? 'is-done' : ''}" data-complete="${e.id}" role="checkbox" aria-checked="${e.completed}" aria-label="${e.completed ? '标记为未完成' : '标记为已完成'}：${escapeHtml(e.title)}" title="${e.completed ? '标记为未完成' : '标记为已完成'}">${e.completed ? '✓' : ''}</span>
+          <span class="tl-done ${e.completed ? 'is-done' : ''}" data-complete="${e.id}" role="checkbox" tabindex="0" aria-checked="${e.completed}" aria-label="${e.completed ? '标记为未完成' : '标记为已完成'}：${escapeHtml(e.title)}" title="${e.completed ? '标记为未完成' : '标记为已完成'}">${e.completed ? '✓' : ''}</span>
         </div>
       </div>`;
   }).join('');
