@@ -43,7 +43,7 @@ function bind() {
     if (b.id === 'settings-modal') { closeSettingsModal(true); return; }
     if (b.id === 'search-modal') { closeSearchModal(); return; }
     if (b.id === 'trash-modal') { closeTrashModal(true); return; }
-    closeMosaicSelects(); b.hidden = true;
+    closeModal(b.id);
   }));
   $('#delete-confirm-close').addEventListener('click', () => closeDeleteConfirmModal(true));
   $('#delete-confirm-cancel').addEventListener('click', () => closeDeleteConfirmModal(true));
@@ -263,6 +263,10 @@ function bind() {
       focusables = [$('#search-input'), $('#search-close'), ...$$('#search-results .search-item')].filter(Boolean);
     } else if (!$('#trash-modal').hidden) {
       focusables = $$('#trash-modal button').filter((el) => !el.disabled && el.offsetParent !== null);
+    } else if (!$('#event-modal').hidden || !$('#goal-modal').hidden || !$('#milestone-modal').hidden) {
+      const openId = !$('#event-modal').hidden ? 'event-modal' : (!$('#goal-modal').hidden ? 'goal-modal' : 'milestone-modal');
+      focusables = $$(`#${openId} button, #${openId} input, #${openId} select, #${openId} textarea, #${openId} [tabindex]`)
+        .filter((el) => !el.disabled && el.tabIndex >= 0 && el.offsetParent !== null);
     }
     if (!focusables) return;
     focusables = focusables.filter((el) => el && !el.disabled);
@@ -289,6 +293,9 @@ function bind() {
     if (!$('#settings-modal').hidden) { e.preventDefault(); closeSettingsModal(true); return; }
     if (!$('#search-modal').hidden) { e.preventDefault(); closeSearchModal(); return; }
     if (!$('#trash-modal').hidden) { e.preventDefault(); closeTrashModal(true); return; }
+    if (!$('#event-modal').hidden) { e.preventDefault(); closeModal('event-modal'); state.editingEventId = null; return; }
+    if (!$('#goal-modal').hidden) { e.preventDefault(); closeModal('goal-modal'); state.editingGoalId = null; return; }
+    if (!$('#milestone-modal').hidden) { e.preventDefault(); closeModal('milestone-modal'); state.editingMilestone = null; return; }
     if (!$('#mood-detail').hidden) { closeMoodDetail(); return; }
     if ($('#cal-day-pop') && !$('#cal-day-pop').hidden) { closeCalDayPop(); return; }
     if (state.extraOpen) {
