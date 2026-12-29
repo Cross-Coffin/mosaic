@@ -4,7 +4,7 @@ import { celebrateMilestone } from './achievements.js';
 import { checkReminders } from './alarm-layer.js';
 import { refresh } from './bind.js';
 import { $, api, state, toast } from './core.js';
-import { closeModal } from './event-modal.js';
+import { closeModal, rememberModalFocus } from './event-modal.js';
 import { goalProgress } from './goals.js';
 import { isReminderArmed } from './reminder-form.js';
 import { closeMosaicSelects, syncMosaicSelect } from './select.js';
@@ -95,7 +95,7 @@ async function confirmPendingDelete() {
     if (job.kind === 'event') {
       await api('DELETE', '/events/' + job.id);
       closeDeleteConfirmModal(false);
-      closeModal('event-modal');
+      closeModal('event-modal', false);
       state.editingEventId = null;
     } else if (job.kind === 'goal') {
       await api('DELETE', '/goals/' + job.id);
@@ -103,13 +103,14 @@ async function confirmPendingDelete() {
     } else if (job.kind === 'milestone') {
       await api('DELETE', `/goals/${job.goalId}/milestones/${job.id}`);
       closeDeleteConfirmModal(false);
-      closeModal('milestone-modal');
+      closeModal('milestone-modal', false);
       state.editingMilestone = null;
     }
     toast('已删除');
     await refresh();
     checkReminders();
-    if (job.kind === 'goal' && $('#btn-add-goal')) $('#btn-add-goal').focus({ preventScroll: true });
+    const fallback = job.kind === 'event' ? $('#btn-add-event') : $('#btn-add-goal');
+    if (fallback) fallback.focus({ preventScroll: true });
   } catch (e) {
     toast(e.message);
     btn.disabled = false;
@@ -157,6 +158,7 @@ function getMsBuilderValues() {
 }
 
 function openGoalModal(goalId) {
+  rememberModalFocus('goal-modal');
   closeMosaicSelects();
   state.editingGoalId = goalId || null;
   const g = goalId ? state.goals.find((x) => x.id === goalId) : null;
@@ -203,6 +205,7 @@ async function saveGoal() {
 }
 
 function openMilestoneModal(goalId, milestoneId) {
+  rememberModalFocus('milestone-modal');
   closeMosaicSelects();
   const goal = state.goals.find((g) => g.id === goalId);
   const ms = goal && goal.milestones.find((m) => m.id === milestoneId);

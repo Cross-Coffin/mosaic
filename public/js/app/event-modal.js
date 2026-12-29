@@ -9,6 +9,15 @@ import { closeMosaicSelects, syncMosaicSelect } from './select.js';
 
 const EVENT_TYPE_KEY = 'mosaic.lastEventType';
 
+// 弹窗关闭后把焦点还给打开它的元素（弹窗内操作导致元素被重绘时回退到新建按钮）
+const modalReturnFocus = new Map();
+
+function rememberModalFocus(id) {
+  const active = document.activeElement;
+  const valid = active instanceof HTMLElement && active !== document.body && active !== document.documentElement;
+  modalReturnFocus.set(id, valid ? active : null);
+}
+
 function lastEventType() {
   try {
     const v = (state.settings && state.settings.ui && state.settings.ui.lastEventType) || localStorage.getItem(EVENT_TYPE_KEY);
@@ -44,6 +53,7 @@ function setEventMoreOpen(open) {
 }
 
 function openEventModal(dateStr, eventId) {
+  rememberModalFocus('event-modal');
   closeMosaicSelects();
   closeCalDayPop();
   state.conflictCache = [];
@@ -85,7 +95,22 @@ function openEventModal(dateStr, eventId) {
   $('#ev-title').focus();
 }
 
-function closeModal(id) { closeMosaicSelects(); $(`#${id}`).hidden = true; }
+function closeModal(id, restoreFocus = true) {
+  closeMosaicSelects();
+  const modal = $(`#${id}`);
+  if (!modal || modal.hidden) return;
+  modal.hidden = true;
+  const back = modalReturnFocus.get(id) || null;
+  modalReturnFocus.delete(id);
+  if (!restoreFocus) return;
+  if (back && back.isConnected && !back.closest('[hidden]') && back.getClientRects().length > 0) {
+    back.focus({ preventScroll: true });
+    return;
+  }
+  const fallback = id === 'event-modal' ? $('#btn-add-event')
+    : (id === 'goal-modal' || id === 'milestone-modal') ? $('#btn-add-goal') : null;
+  if (fallback) fallback.focus({ preventScroll: true });
+}
 
 async function checkConflicts() {
   const start = $('#ev-start').value;
@@ -146,10 +171,10 @@ async function saveEvent() {
       if (r.conflicts && r.conflicts.length) toast(`已创建，检测到 ${r.conflicts.length} 个时间冲突`);
       else toast(anyRemind ? '已创建 · 闹钟已设好' : '已创建');
     }
-    closeModal('event-modal');
     await refresh();
+    closeModal('event-modal');
     checkReminders();
   } catch (e) { toast(e.message); }
 }
 
-export { EVENT_TYPE_KEY, lastEventType, eventMoreSummary, refreshEventMoreSummary, setEventMoreOpen, openEventModal, closeModal, checkConflicts, saveEvent };
+export { EVENT_TYPE_KEY, lastEventType, eventMoreSummary, refreshEventMoreSummary, setEventMoreOpen, openEventModal, rememberModalFocus, closeModal, checkConflicts, saveEvent };
