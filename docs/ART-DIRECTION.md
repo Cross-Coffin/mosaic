@@ -144,7 +144,7 @@
 - 侧栏 `position: sticky; top: 0; height: 100vh; z-index: 30`；保留 `z-index: 30`，否则伸出的拖拽手柄会被主区盖住。
 - 内边距 `22px 16px 16px`；顶部品牌区下留 22px，再接导航；底部日期区 `margin-top: auto` 沉底，不随导航项增减浮动。
 - 导航项：圆角 12px，内边距 `8px 11px 8px 10px`，项间距 6px；图标容器 36×36 / 圆角 10px；激活态左侧有 3px 渐变竖条、淡紫 38% 边框、紫色半透明渐变底和内高光。
-- **左下角设置入口 `.sidebar-settings#btn-open-settings`**（2026-12-29 新增）：停靠在日期区正上方（`margin: 0 0 10px`，随日期区一起沉底），沿用导航语言但更轻——透明底、圆角 12px、内边距 `6px 9px 6px 8px`、32px 图标容器（内联 `<svg><use href="#ico-settings"/></svg>` 21px 齿轮）+ 双行小标「设置 / SETTINGS」（14px 半粗 + 9px 大写字距，同导航项）。hover 提亮、`:focus-visible` 淡紫外环；它**不带 `data-view`**，不参与视图切换，点击打开 `#settings-modal` 声音设置浮层（见 6.10）。
+- **左下角工具组 `.sidebar-utils`**（2026-12-29 改版）：停靠在日期区正上方（`margin: 0 0 10px`，随日期区一起沉底），内含三个**单列等宽**入口——搜索 `#btn-open-search`（`#ico-search-brick`：石板灰砖圆环 + 顶部浅紫点缀 + 紫砖手柄）、回收站 `#btn-open-trash`（`#ico-trash-brick`：浅珊瑚提手 + 珊瑚盖 + 石板灰桶身）、设置 `#btn-open-settings`（`#ico-settings` 三排滑杆）。三行共用 `.sidebar-settings`：透明底、圆角 12px、内边距 `6px 9px 6px 8px`、32px 图标容器（内联 `<svg><use …/></svg>` 21px）+ 双行小标（14px 半粗 + 9px 大写字距，同导航项），行间距 2px；hover 提亮、`:focus-visible` 淡紫外环。三者都**不带 `data-view`**，不参与视图切换，分别打开搜索浮层、回收站浮层、`#settings-modal` 声音设置浮层（见 6.10）。**不要再把其中两个并排挤成两列小按钮、缩字号或隐藏英文小标**；新增底部入口照抄单列规格，图标用圆角砖拼（不用线性描边）。
 
 ### 5.2 可调宽度交互
 

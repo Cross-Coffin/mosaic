@@ -102,9 +102,12 @@
     #55efc4 24px 30px, transparent 30px 32px,
     #4d96ff 32px 34px);
 }
+/* 底部工具组：搜索 / 回收站 / 设置，同导航语言但更轻，单列对齐 */
+.sidebar-utils { display: flex; flex-direction: column; gap: 2px; margin: 0 0 10px; }
+.sidebar-utils .sidebar-settings { margin: 0; }
 .today-date { font-size: 12px; color: #8f97b0; letter-spacing: 0.04em; white-space: nowrap; }
 
-/* 设置入口：停靠左下角（日期上方），沿用导航语言但更轻 */
+/* 底部工具入口：停靠左下角（日期上方），沿用导航语言但更轻 */
 .sidebar-settings {
   display: flex; align-items: center; gap: 10px; width: 100%;
   margin: 0 0 10px; padding: 6px 9px 6px 8px;

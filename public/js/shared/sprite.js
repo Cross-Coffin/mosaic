@@ -301,6 +301,51 @@ export const SPRITE = `
         <rect x="1" y="8.05" width="6.7" height="6.7" rx="2" fill="#a29bfe"/>
         <rect x="8.4" y="15.55" width="6.7" height="6.7" rx="2" fill="#2ecc71"/>
       </symbol>
+      <!-- 侧栏搜索入口：石板灰砖圆环 + 顶部浅紫点缀 + 紫砖手柄（与 ico-settings 同砖语言） -->
+      <symbol id="ico-search-brick" viewBox="0 0 24 24">
+        <rect x="4.25" y="1" width="2.95" height="2.95" rx=".85" fill="#5a6283"/>
+        <rect x="7.5" y="1" width="2.95" height="2.95" rx=".85" fill="#a29bfe"/>
+        <rect x="10.75" y="1" width="2.95" height="2.95" rx=".85" fill="#5a6283"/>
+        <rect x="1" y="4.25" width="2.95" height="2.95" rx=".85" fill="#5a6283"/>
+        <rect x="14" y="4.25" width="2.95" height="2.95" rx=".85" fill="#5a6283"/>
+        <rect x="1" y="7.5" width="2.95" height="2.95" rx=".85" fill="#5a6283"/>
+        <rect x="14" y="7.5" width="2.95" height="2.95" rx=".85" fill="#5a6283"/>
+        <rect x="1" y="10.75" width="2.95" height="2.95" rx=".85" fill="#5a6283"/>
+        <rect x="14" y="10.75" width="2.95" height="2.95" rx=".85" fill="#5a6283"/>
+        <rect x="4.25" y="14" width="2.95" height="2.95" rx=".85" fill="#5a6283"/>
+        <rect x="7.5" y="14" width="2.95" height="2.95" rx=".85" fill="#5a6283"/>
+        <rect x="10.75" y="14" width="2.95" height="2.95" rx=".85" fill="#5a6283"/>
+        <rect x="14" y="14" width="2.95" height="2.95" rx=".85" fill="#6c5ce7"/>
+        <rect x="17.25" y="17.25" width="2.95" height="2.95" rx=".85" fill="#7c6ff0"/>
+        <rect x="20.5" y="20.5" width="2.95" height="2.95" rx=".85" fill="#a29bfe"/>
+      </symbol>
+      <!-- 侧栏回收站入口：浅珊瑚提手 + 珊瑚盖子 + 石板灰桶身 -->
+      <symbol id="ico-trash-brick" viewBox="0 0 24 24">
+        <rect x="8.6" y="1.8" width="3" height="3" rx=".9" fill="#ffb3b3"/>
+        <rect x="11.9" y="1.8" width="3" height="3" rx=".9" fill="#ffb3b3"/>
+        <rect x="2" y="5" width="3" height="3" rx=".9" fill="#ff8787"/>
+        <rect x="5.3" y="5" width="3" height="3" rx=".9" fill="#ff6b6b"/>
+        <rect x="8.6" y="5" width="3" height="3" rx=".9" fill="#ff6b6b"/>
+        <rect x="11.9" y="5" width="3" height="3" rx=".9" fill="#ff6b6b"/>
+        <rect x="15.2" y="5" width="3" height="3" rx=".9" fill="#ff6b6b"/>
+        <rect x="18.5" y="5" width="3" height="3" rx=".9" fill="#ff8787"/>
+        <rect x="5.3" y="8.3" width="3" height="3" rx=".9" fill="#5a6283"/>
+        <rect x="8.6" y="8.3" width="3" height="3" rx=".9" fill="#5a6283"/>
+        <rect x="11.9" y="8.3" width="3" height="3" rx=".9" fill="#5a6283"/>
+        <rect x="15.2" y="8.3" width="3" height="3" rx=".9" fill="#5a6283"/>
+        <rect x="5.3" y="11.6" width="3" height="3" rx=".9" fill="#5a6283"/>
+        <rect x="8.6" y="11.6" width="3" height="3" rx=".9" fill="#5a6283"/>
+        <rect x="11.9" y="11.6" width="3" height="3" rx=".9" fill="#5a6283"/>
+        <rect x="15.2" y="11.6" width="3" height="3" rx=".9" fill="#5a6283"/>
+        <rect x="5.3" y="14.9" width="3" height="3" rx=".9" fill="#5a6283"/>
+        <rect x="8.6" y="14.9" width="3" height="3" rx=".9" fill="#5a6283"/>
+        <rect x="11.9" y="14.9" width="3" height="3" rx=".9" fill="#5a6283"/>
+        <rect x="15.2" y="14.9" width="3" height="3" rx=".9" fill="#5a6283"/>
+        <rect x="5.3" y="18.2" width="3" height="3" rx=".9" fill="#5a6283"/>
+        <rect x="8.6" y="18.2" width="3" height="3" rx=".9" fill="#5a6283"/>
+        <rect x="11.9" y="18.2" width="3" height="3" rx=".9" fill="#5a6283"/>
+        <rect x="15.2" y="18.2" width="3" height="3" rx=".9" fill="#5a6283"/>
+      </symbol>
     </defs>
   </svg>
 `;

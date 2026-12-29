@@ -39,20 +39,20 @@
         </button>
       </nav>
       <div class="sidebar-foot">
-        <div class="sidebar-tools">
-          <button type="button" class="sidebar-settings sidebar-tool" id="btn-open-search" aria-haspopup="dialog" title="搜索（Ctrl+K）">
-            <span class="sidebar-settings-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4.2-4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+        <div class="sidebar-utils" role="group" aria-label="工具">
+          <button type="button" class="sidebar-settings" id="btn-open-search" aria-haspopup="dialog" title="搜索（Ctrl+K）">
+            <span class="sidebar-settings-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ico-search-brick"/></svg></span>
             <span class="sidebar-settings-text"><span class="sidebar-settings-label">搜索</span><span class="sidebar-settings-en">SEARCH</span></span>
           </button>
-          <button type="button" class="sidebar-settings sidebar-tool" id="btn-open-trash" aria-haspopup="dialog" title="回收站">
-            <span class="sidebar-settings-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ico-trash-pixel"/></svg></span>
+          <button type="button" class="sidebar-settings" id="btn-open-trash" aria-haspopup="dialog" title="回收站">
+            <span class="sidebar-settings-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ico-trash-brick"/></svg></span>
             <span class="sidebar-settings-text"><span class="sidebar-settings-label">回收站</span><span class="sidebar-settings-en">TRASH</span></span>
           </button>
+          <button type="button" class="sidebar-settings" id="btn-open-settings" aria-haspopup="dialog" title="设置">
+            <span class="sidebar-settings-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ico-settings"/></svg></span>
+            <span class="sidebar-settings-text"><span class="sidebar-settings-label">设置</span><span class="sidebar-settings-en">SETTINGS</span></span>
+          </button>
         </div>
-        <button type="button" class="sidebar-settings" id="btn-open-settings" aria-haspopup="dialog" title="设置">
-          <span class="sidebar-settings-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ico-settings"/></svg></span>
-          <span class="sidebar-settings-text"><span class="sidebar-settings-label">设置</span><span class="sidebar-settings-en">SETTINGS</span></span>
-        </button>
         <div class="today-date" id="sidebar-date"></div>
       </div>
       <div class="sidebar-resizer" id="sidebar-resizer" role="separator" aria-orientation="vertical"
