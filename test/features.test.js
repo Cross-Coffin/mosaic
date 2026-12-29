@@ -44,7 +44,7 @@ test.after(async () => {
 });
 
 test('回收站：删除日程进入回收站 → 恢复 → 再删彻底清除', async () => {
-  const created = await api('POST', '/events', { title: '待删日程', start: '2026-12-30T09:00', end: '2026-12-30T10:00' });
+  const created = await api('POST', '/events', { title: '待删日程', start: `${dayStr(1)}T09:00`, end: `${dayStr(1)}T10:00` });
   assert.equal(created.status, 201);
   const id = created.data.event.id;
 
@@ -126,7 +126,7 @@ test('回收站：目标与情绪同样可恢复；清空回收站', async () =>
 });
 
 test('回收站：超过 30 天保留期的条目在读取时自动清理', async () => {
-  const created = await api('POST', '/events', { title: '会过期的条目', start: '2026-12-30T11:00', end: '2026-12-30T12:00' });
+  const created = await api('POST', '/events', { title: '会过期的条目', start: `${dayStr(1)}T11:00`, end: `${dayStr(1)}T12:00` });
   const del = await api('DELETE', `/events/${created.data.event.id}`);
   assert.ok(del.data.trashId);
   // 直接改写内存里的过期时间（等价于放置了 30 天）
@@ -141,10 +141,10 @@ test('回收站：超过 30 天保留期的条目在读取时自动清理', asyn
 });
 
 test('全局搜索：跨日程 / 目标 / 里程碑 / 情绪，忽略大小写，limit 生效', async () => {
-  await api('POST', '/events', { title: 'Alpha 项目周会', location: '会议室 A', start: '2026-12-30T09:00', end: '2026-12-30T10:00' });
+  await api('POST', '/events', { title: 'Alpha 项目周会', location: '会议室 A', start: `${dayStr(-1)}T09:00`, end: `${dayStr(-1)}T10:00` });
   await api('POST', '/goals', { title: 'Alpha 发布', milestones: [{ title: '整理文档' }] });
   await api('POST', '/goals', { title: '无关目标', milestones: [{ title: 'Alpha 里程碑' }] });
-  await api('POST', '/moods', { mood: 'happy', note: 'alpha 心情不错', date: '2026-12-29', time: '21:00' });
+  await api('POST', '/moods', { mood: 'happy', note: 'alpha 心情不错', date: dayStr(-1), time: '21:00' });
 
   const r = await api('GET', '/search?q=alpha');
   assert.equal(r.status, 200);
@@ -266,7 +266,7 @@ test('提醒：错过窗口（>10 分钟）标记 missed 不再响铃，窗口�
   const baseEv = {
     completed: false, allDay: false, type: 'other', important: false, urgent: false,
     reminderEnabled: true, reminderMinutes: 10, reminderTracks: null,
-    start: '2026-12-29T09:00', end: '2026-12-29T10:00',
+    start: `${dayStr(-1)}T09:00`, end: `${dayStr(-1)}T10:00`,
   };
   store.store.events.push(
     Object.assign({}, baseEv, { id: 'miss-1', title: '错过的提醒', reminderStatus: 'scheduled', reminderNextAt: NOW - 11 * 60000 }),
