@@ -9,10 +9,19 @@ import { switchView } from './today.js';
 const SEARCH_TYPE_LABEL = { event: '日程', goal: '目标', mood: '情绪' };
 let searchSeq = 0;
 let searchTimer = null;
+let searchReturnFocus = null;
+
+function isEditableTarget(el) {
+  if (!el || !(el instanceof HTMLElement)) return false;
+  return el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+}
 
 function openSearchModal() {
   const modal = $('#search-modal');
   if (!modal) return;
+  if (modal.hidden && document.activeElement && document.activeElement !== document.body) {
+    searchReturnFocus = document.activeElement;
+  }
   modal.hidden = false;
   const input = $('#search-input');
   input.value = '';
@@ -26,6 +35,11 @@ function openSearchModal() {
 function closeSearchModal() {
   const modal = $('#search-modal');
   if (modal) modal.hidden = true;
+  const back = searchReturnFocus;
+  searchReturnFocus = null;
+  if (back && back.isConnected && !back.closest('[hidden]') && back.getClientRects().length > 0) {
+    back.focus({ preventScroll: true });
+  }
 }
 
 function renderSearchResults(data) {
@@ -100,6 +114,8 @@ function initSearch() {
   });
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 'k') {
+      // 正在输入框里打字时不劫持 Ctrl+K（留给输入法 / 编辑场景）
+      if (isEditableTarget(e.target)) return;
       e.preventDefault();
       const modal = $('#search-modal');
       if (modal && modal.hidden) openSearchModal();
