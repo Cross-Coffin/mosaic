@@ -5,8 +5,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-process.env.MOSAIC_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'mosaic-rem-test-'));
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mosaic-rem-test-'));
+process.env.MOSAIC_DATA_DIR = dataDir;
 const r = require('../server/reminders');
+test.after(() => fs.rmSync(dataDir, { recursive: true, force: true }));
 
 // 固定「现在」= 本地 2026-12-29 10:00（initialReminderFields 支持传入 nowMs，测试不依赖真实时钟）
 const NOW = new Date(2026, 11, 29, 10, 0, 0).getTime();

@@ -14,6 +14,7 @@ process.env.MOSAIC_DATA_DIR = dir;
 fs.writeFileSync(path.join(dir, 'events.json'), '{ broken', 'utf8');
 const storeMod = require('../server/store');
 const handleBackup = require('../server/routes/backup');
+test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 function call(method, body) {
   return new Promise((resolve) => {

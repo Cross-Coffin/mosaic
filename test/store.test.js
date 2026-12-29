@@ -130,10 +130,15 @@ test('旧数据（无 meta.json）启动时迁移到 v1，原文件保留在 .ba
 });
 
 test('migrateData：从 v0 到当前版本，补缺省并忽略非法结构', () => {
-  const s = freshStore(makeTempDataDir());
-  const out = s.migrateData({ events: [{ id: 'x' }], goals: [], moods: null, settings: { userName: '我' } }, 0);
-  assert.equal(out.events[0].completed, false);
-  assert.deepEqual(out.moods, []);
-  assert.equal(out.settings.weekStart, 1);
-  assert.equal(out.settings.userName, '我');
+  const dir = makeTempDataDir();
+  try {
+    const s = freshStore(dir);
+    const out = s.migrateData({ events: [{ id: 'x' }], goals: [], moods: null, settings: { userName: '我' } }, 0);
+    assert.equal(out.events[0].completed, false);
+    assert.deepEqual(out.moods, []);
+    assert.equal(out.settings.weekStart, 1);
+    assert.equal(out.settings.userName, '我');
+  } finally {
+    rmDir(dir);
+  }
 });
