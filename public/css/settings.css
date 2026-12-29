@@ -66,3 +66,27 @@
   .vol-head { gap: 8px; }
   .vol-name { font-size: 14px; }
 }
+
+/* ---------- 数据备份：导出全部数据 / 导入恢复 ---------- */
+.data-card {
+  margin-top: 10px; padding: 13px 14px; border-radius: 14px;
+  border: 1px solid #d6f0df;
+  background: linear-gradient(135deg, #f1fbf5, #fff 72%);
+}
+.data-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.data-actions .btn { flex: 1 1 0; min-width: 120px; padding: 8px 12px; font-weight: 600; border-radius: 10px; }
+.data-actions .btn:disabled { opacity: 0.5; cursor: default; }
+.data-import-confirm {
+  margin-top: 12px; padding-top: 12px; border-top: 1px dashed #cfe6d8;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.data-import-confirm[hidden] { display: none; }
+.data-import-summary {
+  flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 600; color: #2f6b4a;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.data-import-actions { display: flex; gap: 8px; margin-left: auto; }
+.data-import-actions .btn { padding: 6px 14px; font-size: 13px; }
+@media (max-width: 560px) {
+  .data-card { padding: 12px 12px 10px; }
+}

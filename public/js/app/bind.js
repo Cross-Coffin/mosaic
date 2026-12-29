@@ -10,7 +10,7 @@ import { closeGoalAchieveModal, confirmGoalAchieve, openGoalAchieveModal } from 
 import { archiveGoal, closeHallModal, hallFocusables, hallState, openHallModal, resetHallPickDefault, restoreGoalFromHall, setHallPicking, showHallListView, toggleHallPick } from './hall.js';
 import { closeMoodDetail, extraMood, openMoodDetail, renderMoodPicker } from './mood.js';
 import { closeMosaicSelects } from './select.js';
-import { closeSettingsModal, onVolumeInput, openSettingsModal } from './settings.js';
+import { chooseImportFile, closeSettingsModal, confirmImportData, exportAllData, onImportFileChosen, onVolumeInput, openSettingsModal, resetImportConfirm } from './settings.js';
 import { loadAll, renderView, switchView } from './today.js';
 
 async function refresh() {
@@ -50,6 +50,19 @@ function bind() {
   $('#achievement-volume').addEventListener('input', (e) => onVolumeInput('ach', e.target.value));
   $('#alarm-volume-try').addEventListener('click', previewAlarmChime);
   $('#achievement-volume-try').addEventListener('click', () => playAchievementSfx(false, true));
+  // 设置浮层 · 数据：导出全部数据 / 导入恢复（选中文件 → 摘要确认 → 整库替换 → 刷新界面）
+  $('#btn-export-data').addEventListener('click', exportAllData);
+  $('#btn-import-data').addEventListener('click', chooseImportFile);
+  $('#import-data-file').addEventListener('change', (e) => {
+    onImportFileChosen(e.target.files && e.target.files[0]);
+  });
+  $('#import-cancel').addEventListener('click', () => resetImportConfirm(true));
+  $('#import-confirm').addEventListener('click', async () => {
+    const ok = await confirmImportData();
+    if (!ok) return;
+    await refresh();
+    closeSettingsModal(true);
+  });
 
   // 保存
   $('#btn-save-event').addEventListener('click', saveEvent);
@@ -223,7 +236,9 @@ function bind() {
     } else if (!$('#goal-achieve-modal').hidden) {
       focusables = [$('#goal-achieve-close'), $('#goal-achieve-cancel'), $('#goal-achieve-confirm')];
     } else if (!$('#settings-modal').hidden) {
-      focusables = [$('#settings-close'), $('#alarm-volume'), $('#alarm-volume-try'), $('#achievement-volume'), $('#achievement-volume-try'), $('#settings-done')];
+      // 设置浮层内容会随「导入确认」增减，按当前可见控件动态取焦点环
+      focusables = $$('#settings-modal button, #settings-modal input, #settings-modal select, #settings-modal textarea')
+        .filter((el) => !el.disabled && el.tabIndex >= 0 && el.offsetParent !== null);
     }
     if (!focusables) return;
     focusables = focusables.filter((el) => el && !el.disabled);

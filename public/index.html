@@ -681,6 +681,21 @@
           </div>
           <input type="range" class="vol-slider" id="achievement-volume" min="0" max="100" step="5" value="100" aria-labelledby="achievement-volume-label" aria-valuetext="100%">
         </div>
+        <div class="settings-section-title"><span class="settings-bricks" aria-hidden="true"><i></i><i></i><i></i></span>数据</div>
+        <div class="data-card">
+          <div class="data-actions">
+            <button type="button" class="btn ghost data-btn" id="btn-export-data">导出全部数据</button>
+            <button type="button" class="btn ghost data-btn" id="btn-import-data">导入恢复</button>
+            <input type="file" id="import-data-file" accept="application/json,.json" hidden>
+          </div>
+          <div class="data-import-confirm" id="data-import-confirm" hidden>
+            <div class="data-import-summary" id="data-import-summary"></div>
+            <div class="data-import-actions">
+              <button type="button" class="btn ghost" id="import-cancel">取消</button>
+              <button type="button" class="btn danger" id="import-confirm">确认恢复</button>
+            </div>
+          </div>
+        </div>
       </div>
       <div class="modal-foot">
         <div class="modal-actions">

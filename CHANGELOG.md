@@ -2,6 +2,26 @@
 
 本项目的显著变更记录在此。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [1.1.0] - 2026-12-29
+
+数据安全与版本管理基线。数据格式与 API 向后兼容，旧数据启动时自动迁移。
+
+### 新增
+
+- 数据备份：设置浮层新增「数据」区 —— 「导出全部数据」下载单个 JSON 备份包（`format: mosaic-backup`，含 `schemaVersion`、`exportedAt` 与日程/目标/情绪/设置）；「导入恢复」选文件 → 摘要确认 → 整库替换并刷新界面。
+- `GET /api/backup`（导出）与 `POST /api/backup`（导入，校验格式与记录完整性、拒绝更高版本、导入前自动快照）。
+- 每次写盘前保留上一版 `.bak`；每天首次写入前另存 `data/backups/<name>.<YYYY-MM-DD>.json`，保留最近 14 天。
+- 数据文件解析失败时改名为 `<name>.json.corrupt-<时间戳>` 保留并写 `<name>.json.locked` 标记；本进程与重启后都拒绝写该资源，直到导入恢复或人工处理。
+- `data/meta.json` 记录 `schemaVersion`，启动时按迁移表逐级迁移（当前 v1：补齐旧数据缺失的缺省字段）。
+- 自动化测试（`npm test`，Node 内置 `node:test`，零依赖）：数据层 / 备份路由 / API / 日期 / 提醒排程，全部使用临时数据目录。
+- 文档：`docs/DATA-SAFETY.md`（数据安全说明与恢复步骤）。
+
+### 变更
+
+- `saveJson` 写临时文件后 `fsync` 再 `rename` 覆盖；不再在覆盖失败时先删除正式文件。
+- 设置浮层的 Tab 焦点环改为按当前可见控件动态计算（导入确认条出现时也能正常循环）。
+- 预览图 `docs/previews/settings.png` 刷新为含「数据」区的新版（685×705）。
+
 ## [1.0.0] - 2026-12-29
 
 第一版基线。此前没有版本管理，以下为基线快照的概要。

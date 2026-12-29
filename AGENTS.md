@@ -35,6 +35,7 @@
 
 ## 常用命令
 
+- 自动化测试：`npm test` 或 `& D:\nodejs\node.exe --test`（项目根目录；Node 内置 `node:test`，零依赖；全部用临时数据目录，不碰真实数据）
 - 纯后端调试：`node server.js`（Node 在 `D:\nodejs\node.exe`），浏览器开 http://127.0.0.1:8730
 - 桌面调试：`npx electron . --no-sandbox`
 - 打包：`npm run dist` → `release/win-unpacked/`
@@ -67,7 +68,7 @@
 
 ## 数据模型（server.js 数据层）
 
-`FILES` 常量（server.js 21-26 行）映射 json 文件名；`store` 对象（62-67 行）启动时 `loadJson` 加载。
+`FILES` 常量（`server/store.js` 13–18 行）映射 json 文件名；`store` 对象启动时由 `loadJson` 加载。**v1.1.0 起数据层已带备份 / 损坏隔离 / schemaVersion 迁移，详见 `docs/DATA-SAFETY.md` 与下方「数据安全（v1.1.0）」小节。**
 
 - `events.json`：`{ id, title, description, start, end, important, urgent, category, completed, createdAt, updatedAt, ...reminder }`，start/end 存 `"YYYY-MM-DDTHH:mm"`（本地时间）。`reminder` 字段（2026-12-29 新增）：`reminderEnabled`（默认 `false`）、`reminderMinutes`（提前分钟数，**0–4320** 即 0min–72h，默认 10，`clampReminderLead()` 夹取）、`reminderStatus`（`'off' | 'scheduled' | 'ringing' | 'stopped' | 'expired'`）、`reminderNextAt`（下次触发 epoch ms，null 表示无）、`reminderLastFiredAt`、`reminderCount`、`reminderSnoozeMin`（上次稍后提醒分钟数，1–1440）。**跨天事件**（`end` 日期 > `start` 日期，`isMultiDaySpan()`）额外带 `deferredDates: string[]`（`"YYYY-MM-DD"` 数组，只在列出的日期从「今日」隐藏，次日自动恢复）与 `reminderTracks: { start: { enabled, minutes, status, nextAt, lastFiredAt, count, snoozeMin }, due: { ... } }`（开始时间与截止时间各自独立的提醒轨道；非跨天事件 `reminderTracks` 为 `null`）。排程规则见 `server.js` 的 `initialReminderFields()`（127–228 行）：事件已开始或已完成 → `expired`/`off`（绝不在事后弹窗打扰）；`nextAt = max(now, start - lead*60000)`（提前时刻已过但事件未开始 → 保存后立刻轻提醒一次）；只改标题等非时间字段保留原 `reminderNextAt` 和 `reminderSnoozeMin`；勾选完成或删除事件会停止提醒。`collectReminders()` 在 `GET /api/reminders` 被轮询时把到点 `scheduled` 持久化为 `ringing` 并返回 `{ now, config:{ leadMin:0, leadMax:4320, defaultLead:10, snoozeDefault:10, snoozeMax:1440 }, active, upcoming }`。动作接口 `POST /api/events/:id/reminder`：`{ action:'stop' }` 关闭提醒（`enabled=false, status='off'`），`{ action:'snooze', minutes }` 设置 `scheduled` 且 `nextAt = now + minutes*60000`（非 1–1440 整数返回 400）；跨天事件额外传 `track:'start'|'due'` 时只操作对应轨道，不传 `track` 则操作单轨字段。`collectReminders()` 返回的每个 active/upcoming 项带 `reminderKey`（单轨=`id`、轨道=`id:start`/`id:due`）与 `track`（`'start'|'due'|null`），跨天轨道默认提前量 `TRACK_DEFAULT_LEAD={start:10,due:60}`，轨道基准时间已过则该轨道 `expired`（另一轨道不受影响）。今日延期接口 `POST /api/events/:id/defer` 接 `{ date?:'YYYY-MM-DD', deferred?:boolean }`（默认今天，`deferred:false` 移除该日），只改 `ev.deferredDates`，返回 `{ ok, event }`。`PATCH /api/events/:id/complete` 与 `PUT` 完成态会同步停止全部排程中的提醒（含两条轨道）。
 - `goals.json`：目标项 `{ id, title, description, deadline, type, done, achievedAt?, archived?, archivedAt?, milestones:[{ id, title, done, due, doneAt? }], createdAt, updatedAt }`（`archived` 为陈列馆收录标记，`POST /api/goals/:id/archive` 默认 `{archived:true}` 收录进陈列馆且首次写入 `archivedAt`、传 `{archived:false}` 移回目标区并清除 `archivedAt`，仅允许 `done:true` 的目标收录，400 拒绝未达成目标；收录不影响 `done/achievedAt/里程碑doneAt`）（里程碑 `doneAt` 只在 `PUT` 未完成→完成时写入，取消完成时删除；旧数据无 `doneAt` 前端兼容显示奖杯。目标级 `done` 只由 `POST /api/goals/:id/achieve` 置为 `true` 并首次写入 `achievedAt`，普通 `PUT /api/goals/:id` 只改 `title/description/deadline/type`，保留 `done/achievedAt`）
@@ -76,9 +77,21 @@
 
 时间冲突检测 `findConflicts()`（server.js 102 行）：`[s1,e1)` 与 `[s2,e2)` 重叠 ⇔ `s1<e2 && s2<e1`。
 
+## 数据安全（v1.1.0，2026-12-29）
+
+详细说明与恢复步骤见 `docs/DATA-SAFETY.md`。要点：
+
+- **写盘**：`server/store.js` 的 `saveJson()` 先写 `.tmp` 并 `fsync`，`backupBeforeWrite()` 把现有文件复制为 `<name>.json.bak`、每天第一次写入前再复制一份到 `data/backups/<name>.<YYYY-MM-DD>.json`（保留最近 `BACKUP_KEEP_DAYS=14` 天），最后 `rename` 覆盖；覆盖失败只清 `.tmp` 并抛错，**绝不先删正式文件**。
+- **损坏隔离**：`loadJson()` 解析失败 → 坏文件改名为 `<name>.json.corrupt-<本地时间戳>` 保留，并写 `<name>.json.locked`；该资源在 `lockedResources` 里永久锁定，`persist(name)` 抛 `err.code='DATA_QUARANTINED'`（路由 500 带原因），重启后读到 `.locked` 仍保持锁定；其它资源不受影响。解除：导入合法备份（`clearDataLocks()`）或关掉 Mosaic 人工恢复后删 `.locked`。
+- **schemaVersion**：`data/meta.json` 存 `{ schemaVersion: 1, updatedAt }`；缺失视为 v0。`server/store.js` 的 `MIGRATIONS` 按目标版本登记、必须幂等，`migrateData(data, fromVersion)` 输出归一化后的 `{events,goals,moods,settings}`；启动时 `runStartupMigrations()` 自动迁移并写回。v1 补 `completed/deferredDates/reminderTracks/milestones/done/archived/hallFeatured` 等缺省字段。新增版本：`SCHEMA_VERSION + 1` 并补 `MIGRATIONS[n]`。
+- **备份接口**：`server/routes/backup.js`，`GET /api/backup` 导出 `{ format:'mosaic-backup', app:'mosaic', schemaVersion, exportedAt, warnings, data:{events,goals,moods,settings} }`；`POST /api/backup` 导入同一格式：校验 format / schemaVersion（高于当前版本 400）/ 四类数据与每条记录基本字段 → 先 `snapshotBeforeImport()` 存 `data/backups/pre-import-<时间戳>.json`（留最近 10 份）→ `clearDataLocks()` → 整库替换 → 四个 `persist()` + `writeMeta()`；失败时回滚内存与文件并返回错误（含快照名）。导入是**整库替换不是合并**，同时是隔离资源的恢复通道。
+- **界面**：设置浮层 `#settings-modal` 的「数据」区（`public/js/app/settings.js` 的 `exportAllData` / `chooseImportFile` / `onImportFileChosen` / `confirmImportData` / `resetImportConfirm`）：`#btn-export-data` 导出下载 `mosaic-backup-<YYYYMMDD-HHmm>.json`；`#btn-import-data` 触发隐藏 `#import-data-file` → 选中后在 `.data-card` 内展开 `#data-import-confirm`（`#data-import-summary` 摘要 + `#import-cancel` / `#import-confirm`）→ 确认成功 toast「已恢复：日程 N · 目标 N · 情绪 N」→ `refresh()` → `closeSettingsModal(true)`。`bind.js` 的 Tab 焦点环对设置浮层改为按当前可见控件动态计算。
+- **测试**：`npm test` / `node --test`（Node 内置 `node:test`，零依赖）。`test/store.test.js`（备份/隔离/迁移）、`test/backup-route.test.js`（隔离恢复通道）、`test/api.test.js`（真实 HTTP 服务 CRUD + 导出/导入）、`test/dates.test.js`、`test/reminders.test.js`；全部用 `test/helpers.js` 在系统临时目录建独立 `MOSAIC_DATA_DIR`，**不碰项目 `data/` 与 `mosaic_demo/`**。改数据层/备份逻辑后必须跑一遍。
+- **版本管理（2026-12-29）**：`main` 基线提交 + tag `v1.0.0`；功能走短分支（如 `feat/data-safety`）。`.gitignore` 排除 `node_modules/ release/ data/ *.pfx *.key *.pem .env*`（`signing/mosaic-demo-signing.pfx` 仍在原地、已被 ignore，**绝不入库**）；`.gitattributes`：`*.bat/*.cmd` 强制 CRLF、`*.ps1 -text`（保留 BOM）、二进制文件标记 binary。推送远端前先做密钥扫描。
+
 ## 扩展点（加功能改哪里）
 
-- **加数据模型**：① `FILES` 常量加 `xxx:'xxx.json'` → ② `store` 对象加 `xxx: loadJson(path.join(DATA_DIR, FILES.xxx), [])` → ③ 路由加 `if (resource === 'xxx')` 分支 → ④ 写入后 `persist('xxx')` 持久化。
+- **加数据模型**：① `FILES` 常量加 `xxx:'xxx.json'` → ② `store` 对象加 `xxx: loadJson(path.join(DATA_DIR, FILES.xxx), [])` → ③ 路由加 `if (resource === 'xxx')` 分支 → ④ 写入后 `persist('xxx')` 持久化 → ⑤ 若结构有变化：`SCHEMA_VERSION` +1、在 `MIGRATIONS` 补迁移、同步 `server/routes/backup.js` 的 `validateImportData` / `migrateData` 与 `server/store.js` 的 `migrateData`（导入校验要认识新字段），并跑 `npm test`。
 - **加 API**：`server.js` 路由在 `http.createServer` 回调的 try 块里（约 247-460 行），按 `resource` 名加 `if (resource === 'xxx')` 分支；路径用 `parseRoute()` 拆段（`/api/resource/id/sub/subId`），读体用 `readBody(req)`，响应统一 `sendJson(res, code, data)`。
 - **加前端视图**：`public/index.html` 加导航项 + 在 `public/js/app/` 扩展对应渲染模块（如 `today.js`）+ 在 `public/js/app/bind.js` 注册切换/事件绑定 + `public/css/` 加样式并在 `public/style.css` 的 `@import` 清单登记。
 - **读写数据**：统一走 `loadJson`/`saveJson`（`saveJson` 已做原子写入），不要直接 `fs.writeFileSync` 数据文件。

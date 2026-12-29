@@ -8,4 +8,5 @@ module.exports = {
   moods: require('./moods'),
   stats: require('./stats'),
   settings: require('./settings'),
+  backup: require('./backup'),
 };
