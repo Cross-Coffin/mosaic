@@ -1,7 +1,8 @@
-﻿// 各资源路由处理器：resource 段 → 处理函数
+// 各资源路由处理器：resource 段 → 处理函数
 'use strict';
 
 module.exports = {
+  health: require('./health'),
   events: require('./events'),
   reminders: require('./reminders'),
   goals: require('./goals'),

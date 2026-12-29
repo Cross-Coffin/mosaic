@@ -38,7 +38,8 @@ npm run dist           # electron-builder，win.target = dir
 
 ## 4. 运行环境注意
 
-- 运行只监听 `127.0.0.1:8730`；端口被占时 `main.js` 复用已有服务（开发时先关掉其它 Mosaic / `node server.js`）。
+- 只监听回环地址，默认 `127.0.0.1:8730`。端口被占时 `main.js` 先 `GET /api/health` 握手：只有 `appId=mosaic`、`service=mosaic-local-api` 且版本相同的 Mosaic 才复用；其它程序或不同版本依次尝试 8731–8750，全部失败弹窗并退出。提醒轮询校验 `X-Mosaic-Instance` 与启动时一致，不一致即停止轮询。
+- 应用代码不关闭 Chromium 沙箱（不再有 `app.commandLine.appendSwitch('no-sandbox')`）；仅随包备用 `启动Mosaic.bat` 与开发命令行显式传 `--no-sandbox`。
 - `E:\DS\WORK` 带 Low Mandatory Level：exe 需要 Medium 标签（`启动Mosaic.bat` 已 `icacls ... /setintegritylevel Medium`，托盘图标才正常）。
 - DSH 低完整性沙箱里 Electron / 无头 Edge 可能崩（`0x80000003` / `0x5`），界面验证不要在沙箱里直接起 exe；无头 Edge 用独立 `--user-data-dir` 且只结束自己 spawn 的 PID。
 - 测试数据用 `MOSAIC_DATA_DIR` 指到临时目录；不要用真实 `data/` 或 `mosaic_demo/` 做实验。

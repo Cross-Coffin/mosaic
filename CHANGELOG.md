@@ -2,6 +2,30 @@
 
 本项目的显著变更记录在此。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [1.3.0] - 2026-12-29
+
+安全加固与可靠性。数据格式（schemaVersion 2）与 API 向后兼容。
+
+### 安全
+
+- 应用代码不再全局关闭 Chromium 沙箱：移除 `main.js` 与 `signing/integrity/main.js` 里的 `app.commandLine.appendSwitch('no-sandbox')`（主进程沙箱初始化早于 main.js 执行，该调用本来也来不及生效）。保留 `启动Mosaic.bat` 的 `--no-sandbox` 兜底与开发命令行显式参数。
+- 本地服务启动握手：新增 `GET /api/health`（`appId` / `service` / `version` / `schemaVersion` / `instanceId`）与每个响应的 `X-Mosaic-Instance` 响应头。`main.js` 启动时先监听 8730；端口被占先握手，只有**同版本** Mosaic 才复用，其它程序或不同版本依次尝试 8731–8750，全部失败弹窗并退出；提醒轮询发现实例 token 与启动时不一致则停止轮询。`startServer()` 每次创建独立的 `http.Server`（新增导出 `createServer`）。
+- 安全响应头：CSP（`default-src 'self'`、`script-src 'self'`、`style-src 'self' 'unsafe-inline'`、`object-src 'none'`、`frame-ancestors 'none'` 等）、`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer`、`Cross-Origin-Resource-Policy: same-origin`、`Permissions-Policy`；静态文件支持 HEAD。
+- 静态服务遇到畸形百分号编码 / NUL 路径返回 400 而不是抛到未捕获；请求处理整体 try/catch，非法 JSON → 400、过大 → 413。
+
+### 修复 / 加固
+
+- 服务端输入校验：`validateEventBody` 校验标题非空与长度、开始 / 结束为真实存在的本地日期时间、结束晚于开始、类型枚举、描述 / 地点长度；`validateMoodBody` 校验情绪枚举、`other` 的 extra、日期、便签长度。日程 POST/PUT 与情绪 POST 返回 400 中文错误。
+- `PUT /api/settings` 改为白名单合并：只接受 `userName` / `weekStart` / `workStart` / `workEnd` / `ui` / `hallFeatured`，未知键丢弃，非法值保留原值，`ui` 继续字段级清洗。
+- `loadJson` 增加结构校验：期望数组却读到对象 / null、期望对象却读到数组时按损坏隔离并锁定，不再把错误结构当空库返回。
+- 前端表单 `maxlength` 与服务端限制对齐（事件标题 / 地点 120、描述 2000、情绪便签 1000）。
+
+### 测试
+
+- 新增 `collectReminders` 状态机回归：到点前 upcoming / 到点 ringing 只计一次 / 10 分钟宽限边界 / 已完成 stopped / snooze 重排计数 +1 / 跨天双轨独立触发与完成双停 / 旧版单轨兼容 / upcoming top30 排序 / todayQuest 统计与延期日期边界。
+- 新增结构不符隔离、日期与情绪校验、设置白名单、健康握手字段与响应头、CSP / 安全头、畸形 URL、HEAD、`startServer` 端口占用等用例；测试总数 28 → 47。
+- 无头 Edge 实测 CSP 下首页正常渲染，无 CSP 拦截日志。
+
 ## [1.2.1] - 2026-12-29
 
 ### 修复

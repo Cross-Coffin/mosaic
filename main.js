@@ -4,12 +4,12 @@
 
 const path = require('path');
 const fs = require('fs');
-const { app, BrowserWindow, Tray, Menu, nativeImage, screen, shell, ipcMain } = require('electron');
+const { app, BrowserWindow, Tray, Menu, nativeImage, screen, shell, ipcMain, dialog } = require('electron');
 
 // 部分 Windows 11 环境（如本机 Build 26300）Chromium 沙箱初始化会崩溃（STATUS_BREAKPOINT）。
-// 注意：主进程沙箱初始化早于 main.js 执行，此处的 appendSwitch 来不及生效；
-// 真正生效的是进程启动时的命令行参数 --no-sandbox（见随包提供的启动脚本）。
-app.commandLine.appendSwitch('no-sandbox');
+// 不在应用代码里全局关闭 Chromium 沙箱：需要兜底时由启动脚本 / 开发命令行显式传 --no-sandbox
+// （见随包备用启动脚本「启动Mosaic.bat」、README 的开发调试命令）。主进程沙箱初始化早于 main.js 执行，
+// 在这里 appendSwitch 本来也来不及生效，却会让所有通过普通方式启动的实例都失去沙箱。
 // 悬浮窗 showInactive() 不抢焦点时也能正常播放轻响
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
@@ -35,8 +35,11 @@ if (app.isPackaged) {
 }
 
 const { startServer, PORT, HOST } = require('./server');
+const { getHealthInfo } = require('./server/routes/health');
 
-const APP_URL = `http://${HOST}:${PORT}`;
+let APP_URL = `http://${HOST}:${PORT}`;
+let activeInstanceId = '';
+const PORT_TRIES = 20; // 从 PORT 起依次尝试 8730–8750
 const ALARM_WIN_WIDTH = 416;
 const ALARM_MARGIN = 16;
 const ALARM_POLL_MS = 2500;
@@ -51,6 +54,51 @@ let reminderPolling = false;
 let latestPayload = { active: [], todayQuest: null };
 let lastActiveSig = '';
 let lastMainNotifyAt = 0;
+
+// 健康握手：确认端口上的是 Mosaic 本机服务（返回 null 表示不是 / 没响应）
+async function probeMosaicHealth(port) {
+  try {
+    const res = await fetch(`http://${HOST}:${port}/api/health`, { signal: AbortSignal.timeout(1500) });
+    if (!res.ok) return null;
+    const info = await res.json();
+    if (!info || info.appId !== 'mosaic' || info.service !== 'mosaic-local-api') return null;
+    if (typeof info.version !== 'string' || typeof info.instanceId !== 'string') return null;
+    return info;
+  } catch (_) {
+    return null;
+  }
+}
+
+// 启动本地服务：端口空闲 → 自己监听；被占用 → 先握手，只有同版本的 Mosaic 才复用，
+// 其它程序 / 不同版本一律换下一个端口；全部失败则抛错（由调用方弹窗并退出）。
+async function ensureLocalServer() {
+  const ownVersion = getHealthInfo().version;
+  let lastReason = '';
+  for (let i = 0; i <= PORT_TRIES; i++) {
+    const port = PORT + i;
+    try {
+      await startServer(port, HOST);
+      APP_URL = `http://${HOST}:${port}`;
+      activeInstanceId = getHealthInfo().instanceId;
+      console.log(`[mosaic] 本地服务已启动：${APP_URL}`);
+      return { port, reused: false };
+    } catch (e) {
+      if (e.code !== 'EADDRINUSE') throw e;
+      const info = await probeMosaicHealth(port);
+      if (info && info.version === ownVersion) {
+        APP_URL = `http://${HOST}:${port}`;
+        activeInstanceId = info.instanceId;
+        console.log(`[mosaic] 端口 ${port} 上是同版本 Mosaic v${info.version}，复用它。`);
+        return { port, reused: true };
+      }
+      lastReason = info
+        ? `端口 ${port} 上运行的是 Mosaic v${info.version}（当前 v${ownVersion}）`
+        : `端口 ${port} 已被其它程序占用`;
+      console.warn(`[mosaic] ${lastReason}，尝试下一个端口。`);
+    }
+  }
+  throw new Error(`无法启动本地服务：${lastReason || '端口均被占用'}；已尝试 ${PORT}–${PORT + PORT_TRIES}`);
+}
 
 function appIconPath() {
   const png = path.join(__dirname, 'public', 'brand', 'mosaic-icon.png');
@@ -261,6 +309,12 @@ async function pollReminders() {
   try {
     const res = await fetch(`${APP_URL}/api/reminders`, { signal: AbortSignal.timeout(4000) });
     if (!res.ok) return;
+    // 实例 token 必须仍是启动时握手的那一个：端口被别的进程接管后不再继续信任
+    if (activeInstanceId && res.headers.get('x-mosaic-instance') !== activeInstanceId) {
+      console.warn('[mosaic] 本地服务实例与启动握手不一致，停止提醒轮询。');
+      if (reminderPollTimer) { clearInterval(reminderPollTimer); reminderPollTimer = null; }
+      return;
+    }
     const data = await res.json();
     const active = Array.isArray(data.active) ? data.active : [];
     const sig = active.map((it) => `${it.reminderKey || it.id}:${it.track || ''}:${it.reminderLastFiredAt || it.reminderNextAt || ''}`).join('|');
@@ -313,14 +367,12 @@ if (!gotSingleInstanceLock) {
   app.whenReady().then(async () => {
     app.setAppUserModelId('com.mosaic.app');
     try {
-      await startServer();
+      await ensureLocalServer();
     } catch (e) {
-      // 端口被占用（例如已有 node server.js 在跑）时，直接复用现有服务，不阻塞启动
-      if (e.code !== 'EADDRINUSE') {
-        console.error('[mosaic] 服务器启动失败:', e.message);
-      } else {
-        console.log('[mosaic] 检测到本地服务已在运行，直接复用。');
-      }
+      console.error('[mosaic] 服务器启动失败:', e.message);
+      dialog.showErrorBox('Mosaic · 无法启动', e.message);
+      app.quit();
+      return;
     }
     createTray();
     createWindow();

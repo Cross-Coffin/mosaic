@@ -1,4 +1,4 @@
-﻿// 端到端 API 测试：起真实 HTTP 服务（临时数据目录），验证 CRUD 基线 + 导出/导入恢复
+// 端到端 API 测试：起真实 HTTP 服务（临时数据目录），验证 CRUD 基线 + 导出/导入恢复
 'use strict';
 
 const test = require('node:test');
@@ -159,4 +159,194 @@ test('导入时的错误请求体（非 JSON）返回 400', async () => {
   assert.equal(res.status, 400);
   const data = await res.json();
   assert.match(data.error, /不是有效的 JSON/);
+});
+
+const http = require('node:http');
+
+function rawRequest(method, rawPath) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(base);
+    const req = http.request({ host: u.hostname, port: u.port, method, path: rawPath }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString('utf8') }));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+test('GET /api/health：返回服务身份 / 版本 / 实例 token；响应带安全头', async () => {
+  const res = await fetch(base + '/api/health');
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.appId, 'mosaic');
+  assert.equal(data.service, 'mosaic-local-api');
+  assert.equal(data.schemaVersion, 2);
+  assert.equal(typeof data.version, 'string');
+  assert.ok(data.version.length > 0);
+  assert.equal(typeof data.instanceId, 'string');
+  assert.ok(data.instanceId.length > 10);
+  assert.equal(res.headers.get('x-mosaic-instance'), data.instanceId);
+  const csp = res.headers.get('content-security-policy');
+  assert.match(csp, /default-src 'self'/);
+  assert.match(csp, /script-src 'self'/);
+  assert.match(csp, /object-src 'none'/);
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(res.headers.get('x-frame-options'), 'DENY');
+  assert.equal(res.headers.get('referrer-policy'), 'no-referrer');
+  // 未知 API 路径同样带安全头
+  const miss = await fetch(base + '/api/no-such-endpoint');
+  assert.equal(miss.status, 404);
+  assert.equal(miss.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(miss.headers.get('x-mosaic-instance'), data.instanceId);
+});
+
+test('静态资源：带 CSP 等安全头；HEAD 无响应体但有 Content-Length', async () => {
+  const page = await fetch(base + '/');
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get('content-security-policy'), /default-src 'self'/);
+  assert.equal(page.headers.get('x-content-type-options'), 'nosniff');
+  const html = await page.text();
+  assert.match(html, /<title>MOSAIC<\/title>/i);
+
+  const js = await fetch(base + '/js/app/main.js');
+  assert.equal(js.status, 200);
+  assert.match(js.headers.get('content-type'), /javascript/);
+  assert.match(js.headers.get('content-security-policy'), /script-src 'self'/);
+  await js.text();
+
+  const head = await rawRequest('HEAD', '/');
+  assert.equal(head.status, 200);
+  assert.equal(head.body, '');
+  assert.ok(Number(head.headers['content-length']) > 0);
+  assert.equal(head.headers['x-content-type-options'], 'nosniff');
+});
+
+test('畸形 URL 编码 / NUL 路径返回 400 且服务不崩溃', async () => {
+  const bad = await rawRequest('GET', '/%E0%A4%A');
+  assert.equal(bad.status, 400);
+  assert.equal(bad.body, 'Bad Request');
+
+  const nul = await rawRequest('GET', '/%00');
+  assert.equal(nul.status, 400);
+
+  // 服务仍然正常
+  const ok = await fetch(base + '/api/health');
+  assert.equal(ok.status, 200);
+});
+
+test('POST / PUT /api/events：非法日期 / 倒挂时间 / 超长文本 / 未知类型一律 400 且不落盘', async () => {
+  const before = JSON.parse(fs.readFileSync(path.join(dataDir, 'events.json'), 'utf8')).length;
+  const baseEv = { title: '校验测试', start: '2026-12-30T10:00', end: '2026-12-30T11:00' };
+  const badCases = [
+    [{ title: 'x', start: 'a', end: 'b' }, /开始时间格式不正确/],
+    [{ ...baseEv, start: '2026-02-30T10:00', end: '2026-03-01T09:00' }, /开始时间格式不正确/],
+    [{ ...baseEv, start: '2026-12-30 10:00' }, /开始时间格式不正确/],
+    [{ ...baseEv, end: 'not-a-date' }, /结束时间格式不正确/],
+    [{ ...baseEv, end: '2026-12-30T09:00' }, /结束时间需晚于开始时间/],
+    [{ ...baseEv, end: '2026-12-30T10:00' }, /结束时间需晚于开始时间/],
+    [{ ...baseEv, title: '   ' }, /标题不能为空/],
+    [{ ...baseEv, title: 'x'.repeat(121) }, /标题不能超过 120 字/],
+    [{ ...baseEv, type: 'evil' }, /类型不合法/],
+    [{ ...baseEv, description: 'x'.repeat(2001) }, /描述不能超过 2000 字/],
+    [{ ...baseEv, location: 'x'.repeat(121) }, /地点不能超过 120 字/],
+  ];
+  for (const [body, re] of badCases) {
+    const r = await api('POST', '/events', body);
+    assert.equal(r.status, 400);
+    assert.match(r.data.error, re);
+  }
+  // 边界值合法：跨天 / 标题 120 字 / 描述 2000 字 / type 省略
+  const good = await api('POST', '/events', {
+    title: 'x'.repeat(120), start: '2026-12-31T23:00', end: '2027-01-01T00:30',
+    description: 'y'.repeat(2000), type: 'study',
+  });
+  assert.equal(good.status, 201);
+  const id = good.data.event.id;
+
+  // PUT 同样校验，且失败时不改动原事件
+  const putBad = await api('PUT', `/events/${id}`, { ...good.data.event, end: '2026-12-31T22:00' });
+  assert.equal(putBad.status, 400);
+  assert.match(putBad.data.error, /结束时间需晚于开始时间/);
+  const after = (await api('GET', '/events')).data.find((e) => e.id === id);
+  assert.equal(after.end, '2027-01-01T00:30');
+  // 清理：让后续测试数据保持可控
+  await api('DELETE', `/events/${id}`);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dataDir, 'events.json'), 'utf8')).length, before);
+});
+
+test('POST /api/moods：情绪枚举 / other extra / 日期 / 便签长度校验', async () => {
+  const badCases = [
+    [{ mood: 'ecstatic' }, /情绪不合法/],
+    [{}, /情绪不合法/],
+    [{ mood: 'happy', note: 'x'.repeat(1001) }, /便签不能超过 1000 字/],
+    [{ mood: 'happy', note: 5 }, /便签格式不正确/],
+    [{ mood: 'happy', date: '2026-02-30' }, /日期格式不正确/],
+    [{ mood: 'other', extra: 'unknown' }, /心情标签不合法/],
+  ];
+  for (const [body, re] of badCases) {
+    const r = await api('POST', '/moods', body);
+    assert.equal(r.status, 400);
+    assert.match(r.data.error, re);
+  }
+  const ok = await api('POST', '/moods', { mood: 'other', extra: 'excited', note: '不错', date: '2026-12-29' });
+  assert.equal(ok.status, 201);
+});
+
+test('PUT /api/settings：白名单合并，未知键丢弃、非法值保留原值、合法值生效', async () => {
+  const body = JSON.parse('{"__proto__":{"polluted":true},"userName":" 新名字 ","weekStart":0,"workStart":"08:30","workEnd":"17:45","hallFeatured":["not-exist"],"unknownKey":"evil"}');
+  let r = await api('PUT', '/settings', body);
+  assert.equal(r.status, 200);
+  assert.equal(r.data.userName, '新名字');
+  assert.equal(r.data.weekStart, 0);
+  assert.equal(r.data.workStart, '08:30');
+  assert.equal(r.data.workEnd, '17:45');
+  assert.equal(r.data.unknownKey, undefined);
+  assert.equal(r.data.polluted, undefined);
+  assert.equal(r.data.hallFeatured.includes('not-exist'), false);
+
+  // 非法值：保留原值，不报错
+  r = await api('PUT', '/settings', { weekStart: 5, workStart: '25:00', workEnd: '9:00', userName: '   ', ui: 'oops', unknownKey: 1 });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.weekStart, 0);
+  assert.equal(r.data.workStart, '08:30');
+  assert.equal(r.data.workEnd, '17:45');
+  assert.equal(r.data.userName, '新名字');
+  assert.equal(typeof r.data.ui, 'object');
+
+  r = await api('PUT', '/settings', { userName: 'x'.repeat(41), weekStart: 1, workStart: '09:15' });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.userName, '新名字');
+  assert.equal(r.data.weekStart, 1);
+  assert.equal(r.data.workStart, '09:15');
+
+  // 非对象请求体 → 400
+  r = await api('PUT', '/settings', []);
+  assert.equal(r.status, 400);
+  assert.equal(r.data.error, '请求体格式不正确');
+});
+
+test('startServer：端口被占用时以 EADDRINUSE 拒绝，已有服务不受影响，可另起端口', async () => {
+  const blocker = http.createServer((req, res) => res.end('other app'));
+  await new Promise((resolve) => blocker.listen(0, '127.0.0.1', resolve));
+  const busyPort = blocker.address().port;
+  try {
+    await assert.rejects(() => startServer(busyPort, '127.0.0.1'), (e) => e.code === 'EADDRINUSE');
+    // 原服务仍正常
+    const ok = await fetch(base + '/api/health');
+    assert.equal(ok.status, 200);
+    // 另起一个实例（模拟换端口）也正常
+    const s2 = await startServer(0, '127.0.0.1');
+    try {
+      const r2 = await fetch(`http://127.0.0.1:${s2.address().port}/api/health`);
+      assert.equal(r2.status, 200);
+      assert.equal((await r2.json()).appId, 'mosaic');
+    } finally {
+      await new Promise((resolve) => s2.close(resolve));
+    }
+  } finally {
+    await new Promise((resolve) => blocker.close(resolve));
+  }
 });

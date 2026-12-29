@@ -33,16 +33,17 @@ public/ 原生单页（无框架、无构建）
 
 | 文件 | 职责 |
 |---|---|
-| `server.js` | `startServer(port, host)` 启动 HTTP；`/api/<route>/...` 按 `routes[seg]` 分发；`PORT` 环境变量覆盖端口；导出 `startServer` 供测试 |
-| `server/http.js` | `sendJson(res, status, data)`、`readBody(req)`、静态文件服务 |
+| `server.js` | `createServer()` / `startServer(port, host)`（每次新建独立 `http.Server`，便于端口冲突换端口与测试多实例）；`/api/<route>/...` 按 `routes[seg]` 分发；`PORT` 环境变量覆盖端口 |
+| `server/http.js` | `sendJson(res, status, data)`、`readBody(req)`、静态文件服务（支持 HEAD）、安全响应头（`CONTENT_SECURITY_POLICY`、`SECURITY_HEADERS`、`applySecurityHeaders`） |
 | `server/store.js` | `store`（events/goals/moods/settings/trash）、`persist(key)`、`loadJson`、`saveJson`、`SCHEMA_VERSION`、`MIGRATIONS`、`migrateData`、`getDataHealth`、`clearDataLocks`、`snapshotBeforeImport`、`TRASH_RETENTION_DAYS` |
-| `server/dates.js` | `todayStr`、`dateStrDaysAgo(n)`（n 含今天：n=7 → 今天往前 6 天）、`eventStartDay`、`eventEndDay`、`isMultiDaySpan`、`eventOnDate`、`isDeferredOnDate`、`isValidEventBody`、`sortMoods` |
+| `server/dates.js` | `todayStr`、`dateStrDaysAgo(n)`（n 含今天：n=7 → 今天往前 6 天）、`eventStartDay`、`eventEndDay`、`isMultiDaySpan`、`eventOnDate`、`isDeferredOnDate`、`sortMoods`；校验：`validateEventBody` / `isValidEventBody`、`validateMoodBody`、`isValidDateStr`、`isValidTimeStr`、`parseLocalDateTime`、`EVENT_TYPES`、`MOOD_IDS`、`EXTRA_MOOD_IDS`、`LIMITS` |
 | `server/reminders.js` | `collectReminders(nowMs)` 汇总 active/upcoming/todayQuest/config；`initialReminderFields`、`initialTrackFields`、`buildReminderTracks`、`REMINDER_MISS_GRACE_MIN=10`；`persist('events')` 写回状态变化 |
 | `server/stats.js` | `computeStats(days)`：`days<=0` 为全部时段；返回 total/completed/pending/completionRate/byType/byQuadrant/typeDuration/typeCompletedDuration/plannedMinutes/completedMinutes/durationCompletionRate/daily/moodTrend/moodCounts/moodCompletion |
 | `server/routes/events.js` | GET/POST/PUT/PATCH complete/PATCH defer/PATCH undefer/POST reminder（snooze/stop）/DELETE（软删入回收站） |
 | `server/routes/goals.js` | 目标与里程碑 CRUD、达成/归档、陈列馆；DELETE 软删 |
 | `server/routes/moods.js` | 情绪 CRUD；DELETE 软删 |
 | `server/routes/settings.js` | GET/PUT 设置；`ui` 字段经 `sanitizeUi()` 校验合并 |
+| `server/routes/health.js` | `GET /api/health` 返回 `appId / service / version / schemaVersion / instanceId`；`getHealthInfo()`、`INSTANCE_ID` |
 | `server/routes/stats.js` | `GET /api/stats?days=30`（缺省 30，0=全部） |
 | `server/routes/reminders.js` | `GET /api/reminders` → `collectReminders()` |
 | `server/routes/backup.js` | `GET /api/backup` 导出；`POST /api/backup` 校验/快照/替换/回滚（含 trash） |
@@ -85,7 +86,7 @@ public/ 原生单页（无框架、无构建）
 ## 验证
 
 ```powershell
-npm test                 # node --test "test/*.test.js"（当前 28 条：API / 备份 / 数据层 / 日期 / 提醒 / v1.2 功能）
+npm test                 # node --test "test/*.test.js"（当前 47 条：API / 备份 / 数据层 / 日期 / 提醒状态机 / v1.2 功能 / v1.3 安全加固）
 npm run check            # 测试 + 密钥扫描
 node server.js           # 纯后端调试，浏览器打开 http://127.0.0.1:8730
 ```

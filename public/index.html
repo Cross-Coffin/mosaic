@@ -208,7 +208,7 @@
             <div class="mood-extras-grid" id="mood-extras-grid" role="group" aria-label="更多表情"></div>
           </div>
           <div class="mood-compose">
-            <textarea class="input" id="mood-note" rows="2" placeholder="此刻的想法，随手记一笔（可选）"></textarea>
+            <textarea class="input" id="mood-note" rows="2" maxlength="1000" placeholder="此刻的想法，随手记一笔（可选）"></textarea>
             <button class="btn primary" id="btn-save-mood">记一笔</button>
           </div>
         </div>
@@ -314,7 +314,7 @@
       </div>
       <div class="modal-body">
         <label for="ev-title">标题</label>
-        <input class="input" id="ev-title" type="text" placeholder="要做什么？">
+        <input class="input" id="ev-title" type="text" maxlength="120" placeholder="要做什么？">
         <div class="row">
           <div>
             <label for="ev-start">开始</label>
@@ -466,7 +466,7 @@
           <div class="row">
             <div>
               <label for="ev-location">地点</label>
-              <input class="input" id="ev-location" type="text">
+              <input class="input" id="ev-location" type="text" maxlength="120">
             </div>
             <div>
               <label for="ev-type">类型</label>
@@ -480,7 +480,7 @@
             </div>
           </div>
           <label for="ev-description">描述</label>
-          <textarea class="input" id="ev-description" rows="2"></textarea>
+          <textarea class="input" id="ev-description" rows="2" maxlength="2000"></textarea>
           <div class="row checks">
             <label class="check"><input type="checkbox" id="ev-important"> 重要</label>
             <label class="check"><input type="checkbox" id="ev-urgent"> 紧急</label>
