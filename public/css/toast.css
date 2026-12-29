@@ -1,0 +1,15 @@
+/* Mosaic · toast */
+/* ---------- toast ---------- */
+.toast {
+  position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+  background: #2b2f3a; color: #fff; padding: 11px 20px; border-radius: 10px;
+  font-size: 14px; z-index: 500; box-shadow: 0 8px 30px rgba(0,0,0,.25);
+}
+.toast[hidden] { display: none; }
+
+@media (max-width: 900px) {
+  .view-head { flex-wrap: wrap; }
+  .view-swatches { display: none; }
+  .today-grid, .stat-panels { grid-template-columns: 1fr; }
+  .stat-cards { grid-template-columns: repeat(2, 1fr); }
+}

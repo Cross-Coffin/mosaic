@@ -1,0 +1,228 @@
+// Mosaic 闹钟提醒：排程字段计算 + 到点推进（ringing）+ 提醒队列收集
+// 时间单位：分钟。提前量 0（准时）~ 72 小时（4320）；稍后提醒默认 10、上限 24 小时（1440）。
+'use strict';
+
+const { store, persist } = require('./store');
+const { todayStr, eventOnDate, isDeferredOnDate, isMultiDaySpan } = require('./dates');
+
+const REMINDER_LEAD_MAX_MIN = 72 * 60;
+const REMINDER_LEAD_DEFAULT_MIN = 10;
+const SNOOZE_DEFAULT_MIN = 10;
+const SNOOZE_MAX_MIN = 24 * 60;
+
+function clampReminderLead(v, fallback) {
+  const fb = Number.isFinite(Number(fallback)) ? Math.min(REMINDER_LEAD_MAX_MIN, Math.max(0, Math.round(Number(fallback)))) : REMINDER_LEAD_DEFAULT_MIN;
+  if (v === undefined || v === null || v === '') return fb;
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fb;
+  return Math.min(REMINDER_LEAD_MAX_MIN, Math.max(0, Math.round(n)));
+}
+
+function normalizeSnoozePref(v) {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 1 && n <= SNOOZE_MAX_MIN ? n : SNOOZE_DEFAULT_MIN;
+}
+
+// 独立提醒轨道（跨天事件的 start=开始前 / due=截止前）
+function initialTrackFields(enabled, leadMin, baseTime, completed, snoozePref, nowMs) {
+  const nowTs = nowMs || Date.now();
+  const lead = clampReminderLead(leadMin, REMINDER_LEAD_DEFAULT_MIN);
+  const base = {
+    enabled: !!enabled,
+    minutes: lead,
+    lastFiredAt: null,
+    count: 0,
+    snoozeMin: normalizeSnoozePref(snoozePref),
+  };
+  if (!enabled || completed) return Object.assign(base, { status: 'off', nextAt: null });
+  const baseMs = new Date(baseTime).getTime();
+  if (!Number.isFinite(baseMs) || baseMs <= nowTs) {
+    return Object.assign(base, { status: 'expired', nextAt: null });
+  }
+  return Object.assign(base, { status: 'scheduled', nextAt: Math.max(nowTs, baseMs - lead * 60000) });
+}
+
+const TRACK_DEFAULT_LEAD = { start: REMINDER_LEAD_DEFAULT_MIN, due: 60 };
+
+// 根据请求体 + 旧事件计算两条轨道的排程：配置/时间变了就重算，否则保留原排程（只同步启用与完成态）
+function buildReminderTracks(b, prevEv, start, end, completed) {
+  const inTracks = (b && b.reminderTracks) || {};
+  const prevTracks = (prevEv && prevEv.reminderTracks) || {};
+  const out = {};
+  for (const key of ['start', 'due']) {
+    const inT = inTracks[key] || {};
+    let prevT = prevTracks[key] || null;
+    // 旧版跨天事件只有单一 reminderEnabled：迁入 start 轨道
+    if (!prevT && prevEv && prevEv.reminderEnabled && key === 'start') {
+      prevT = {
+        enabled: true, minutes: prevEv.reminderMinutes, status: prevEv.reminderStatus,
+        nextAt: prevEv.reminderNextAt, lastFiredAt: prevEv.reminderLastFiredAt,
+        count: prevEv.reminderCount || 0, snoozeMin: prevEv.reminderSnoozeMin,
+      };
+    }
+    const fallbackMin = TRACK_DEFAULT_LEAD[key];
+    const enabled = inT.enabled !== undefined ? !!inT.enabled : (prevT ? !!prevT.enabled : false);
+    const minutes = clampReminderLead(inT.minutes !== undefined ? inT.minutes : (prevT ? prevT.minutes : fallbackMin), fallbackMin);
+    const baseTime = key === 'start' ? start : end;
+    const timeChanged = !prevT || (key === 'start' ? prevEv.start !== start : prevEv.end !== end);
+    const configChanged = !prevT || enabled !== !!prevT.enabled ||
+      (enabled && minutes !== clampReminderLead(prevT.minutes, fallbackMin)) ||
+      timeChanged || !prevT.status;
+    if (configChanged) {
+      out[key] = initialTrackFields(enabled, minutes, baseTime, completed, (prevT && prevT.snoozeMin) || (prevEv && prevEv.reminderSnoozeMin));
+    } else {
+      out[key] = Object.assign({}, prevT, {
+        enabled,
+        minutes,
+        status: completed ? 'stopped' : prevT.status,
+        nextAt: completed ? null : prevT.nextAt,
+      });
+    }
+  }
+  return out;
+}
+
+function trackPayload(ev, key, t) {
+  return {
+    id: ev.id,
+    reminderKey: ev.id + ':' + key,
+    track: key,
+    title: ev.title,
+    start: ev.start,
+    end: ev.end,
+    allDay: !!ev.allDay,
+    location: ev.location || '',
+    type: ev.type || 'other',
+    important: !!ev.important,
+    urgent: !!ev.urgent,
+    reminderMinutes: clampReminderLead(t.minutes, REMINDER_LEAD_DEFAULT_MIN),
+    reminderNextAt: t.nextAt == null ? null : Number(t.nextAt),
+    reminderLastFiredAt: t.lastFiredAt == null ? null : Number(t.lastFiredAt),
+    reminderSnoozeMin: normalizeSnoozePref(t.snoozeMin),
+    reminderCount: t.count || 1,
+  };
+}
+
+// 初次创建或提醒配置变化时重算排程：
+// - 未开启/已完成 → off；开始时间已过 → expired（事后绝不突然弹出打扰）；
+// - 事件尚未开始 → scheduled；若提前量时刻已过，则 nextAt = now，保存后立刻轻提醒一次。
+function initialReminderFields(enabled, leadMin, start, completed, snoozePref, nowMs) {
+  const nowTs = nowMs || Date.now();
+  const lead = clampReminderLead(leadMin, REMINDER_LEAD_DEFAULT_MIN);
+  const snoozeMin = normalizeSnoozePref(snoozePref);
+  const base = {
+    reminderEnabled: !!enabled,
+    reminderMinutes: lead,
+    reminderLastFiredAt: null,
+    reminderCount: 0,
+    reminderSnoozeMin: snoozeMin,
+  };
+  if (!enabled || completed) return Object.assign(base, { reminderStatus: 'off', reminderNextAt: null });
+  const startMs = new Date(start).getTime();
+  if (!Number.isFinite(startMs) || startMs <= nowTs) {
+    return Object.assign(base, { reminderStatus: 'expired', reminderNextAt: null });
+  }
+  return Object.assign(base, { reminderStatus: 'scheduled', reminderNextAt: Math.max(nowTs, startMs - lead * 60000) });
+}
+
+function reminderPayload(ev) {
+  return {
+    id: ev.id,
+    reminderKey: ev.id,
+    track: null,
+    title: ev.title,
+    start: ev.start,
+    end: ev.end,
+    allDay: !!ev.allDay,
+    location: ev.location || '',
+    type: ev.type || 'other',
+    important: !!ev.important,
+    urgent: !!ev.urgent,
+    reminderMinutes: clampReminderLead(ev.reminderMinutes, REMINDER_LEAD_DEFAULT_MIN),
+    reminderNextAt: ev.reminderNextAt == null ? null : Number(ev.reminderNextAt),
+    reminderLastFiredAt: ev.reminderLastFiredAt == null ? null : Number(ev.reminderLastFiredAt),
+    reminderSnoozeMin: normalizeSnoozePref(ev.reminderSnoozeMin),
+    reminderCount: ev.reminderCount || 1,
+  };
+}
+
+// 把到点的 scheduled 提醒推进为 ringing（持久化，刷新页面也不会丢），返回当前在响与即将到来的提醒。
+function collectReminders() {
+  const nowMs = Date.now();
+  let changed = false;
+  const active = [];
+  const upcoming = [];
+  for (const ev of store.events) {
+    if (isMultiDaySpan(ev.start, ev.end) && ev.reminderTracks) {
+      for (const key of ['start', 'due']) {
+        const t = ev.reminderTracks[key];
+        if (!t) continue;
+        if (ev.completed && (t.status === 'scheduled' || t.status === 'ringing')) {
+          t.status = 'stopped';
+          t.nextAt = null;
+          changed = true;
+          continue;
+        }
+        if (t.enabled && !ev.completed && (t.status === 'scheduled' || !t.status) &&
+            t.nextAt != null && Number(t.nextAt) <= nowMs) {
+          t.status = 'ringing';
+          t.lastFiredAt = nowMs;
+          t.count = (t.count || 0) + 1;
+          changed = true;
+        }
+        if (t.enabled && !ev.completed && t.status === 'ringing') active.push(trackPayload(ev, key, t));
+        if (t.enabled && !ev.completed && t.status === 'scheduled' && t.nextAt != null) {
+          upcoming.push({ id: ev.id, reminderKey: ev.id + ':' + key, track: key, reminderNextAt: Number(t.nextAt), start: ev.start });
+        }
+      }
+    } else {
+      if (ev.completed && (ev.reminderStatus === 'scheduled' || ev.reminderStatus === 'ringing')) {
+        ev.reminderStatus = 'stopped';
+        ev.reminderNextAt = null;
+        changed = true;
+        continue;
+      }
+      if (ev.reminderEnabled && !ev.completed && (ev.reminderStatus === 'scheduled' || !ev.reminderStatus) &&
+          ev.reminderNextAt != null && Number(ev.reminderNextAt) <= nowMs) {
+        ev.reminderStatus = 'ringing';
+        ev.reminderLastFiredAt = nowMs;
+        ev.reminderCount = (ev.reminderCount || 0) + 1;
+        changed = true;
+      }
+      if (ev.reminderEnabled && !ev.completed && ev.reminderStatus === 'ringing') active.push(reminderPayload(ev));
+      if (ev.reminderEnabled && !ev.completed && ev.reminderStatus === 'scheduled' && ev.reminderNextAt != null) {
+        upcoming.push({ id: ev.id, reminderKey: ev.id, track: null, reminderNextAt: Number(ev.reminderNextAt), start: ev.start });
+      }
+    }
+  }
+  if (changed) persist('events');
+  active.sort((a, b) => (Number(a.reminderLastFiredAt || 0) - Number(b.reminderLastFiredAt || 0)) || String(a.start).localeCompare(String(b.start)));
+  const upcomingTop = upcoming.sort((a, b) => a.reminderNextAt - b.reminderNextAt).slice(0, 30);
+  const todayKey = todayStr();
+  let todayTotal = 0, todayDone = 0;
+  for (const ev of store.events) {
+    if (eventOnDate(ev, todayKey) && !isDeferredOnDate(ev, todayKey)) {
+      todayTotal += 1;
+      if (ev.completed) todayDone += 1;
+    }
+  }
+  return {
+    now: nowMs,
+    config: {
+      leadMin: 0,
+      leadMax: REMINDER_LEAD_MAX_MIN,
+      defaultLead: REMINDER_LEAD_DEFAULT_MIN,
+      snoozeDefault: SNOOZE_DEFAULT_MIN,
+      snoozeMax: SNOOZE_MAX_MIN,
+    },
+    active,
+    upcoming: upcomingTop,
+    todayQuest: { done: todayDone, total: todayTotal },
+  };
+}
+
+module.exports = {
+  REMINDER_LEAD_MAX_MIN, REMINDER_LEAD_DEFAULT_MIN, SNOOZE_DEFAULT_MIN, SNOOZE_MAX_MIN, TRACK_DEFAULT_LEAD,
+  clampReminderLead, normalizeSnoozePref, initialTrackFields, buildReminderTracks, trackPayload,
+  initialReminderFields, reminderPayload, collectReminders,
+};

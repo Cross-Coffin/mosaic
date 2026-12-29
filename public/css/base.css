@@ -1,0 +1,42 @@
+/* Mosaic · 设计 token 与基础重置 */
+:root {
+  --bg: #f6f7fb;
+  --panel: #ffffff;
+  --border: #e7e9f0;
+  --text: #2b2f3a;
+  --text-sub: #8a90a0;
+  --accent: #6c5ce7;
+  --accent-soft: #eee9ff;
+  --q1: #ff6b6b;
+  --q2: #4d96ff;
+  --q3: #ffa94d;
+  --q4: #a8b0bf;
+  --green: #2ecc71;
+  --radius: 14px;
+  --shadow: 0 4px 20px rgba(40, 50, 90, 0.06);
+  --sidebar-width: 240px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+.ui-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+body {
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.app {
+  display: flex;
+  min-height: 100vh;
+  background:
+    radial-gradient(60% 46% at 86% 0%, rgba(108, 92, 231, 0.075), transparent 70%),
+    radial-gradient(44% 40% at 100% 100%, rgba(85, 239, 196, 0.06), transparent 72%),
+    linear-gradient(rgba(43, 47, 58, 0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(43, 47, 58, 0.02) 1px, transparent 1px),
+    var(--bg);
+  background-size: auto, auto, 24px 24px, 24px 24px, auto;
+  background-attachment: fixed;
+}

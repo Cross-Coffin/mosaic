@@ -1,0 +1,16 @@
+# 文本统一归一化；Windows 启动脚本必须保持 CRLF
+* text=auto
+*.bat text eol=crlf
+*.cmd text eol=crlf
+# PowerShell 脚本保留原始编码（含 UTF-8 BOM）与换行，避免被 git 改写
+*.ps1 -text
+# 二进制
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff2 binary
+*.ttf binary
+*.asar binary

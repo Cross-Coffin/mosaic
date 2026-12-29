@@ -1,0 +1,38 @@
+/* Mosaic · 面板（彩砖画布） */
+/* ---------- 面板 ---------- */
+h2 { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; margin-bottom: 12px; color: var(--text); }
+h2::before {
+  content: ""; flex: 0 0 12px; width: 12px; height: 12px; border-radius: 3.5px;
+  background: conic-gradient(var(--mark-a, var(--accent)) 0 25%, var(--mark-b, #a29bfe) 0 50%, var(--mark-a, var(--accent)) 0 75%, var(--mark-b, #a29bfe) 0);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mark-a, var(--accent)) 18%, transparent);
+}
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.panel-head h2 { margin-bottom: 0; }
+.panel-count {
+  display: inline-flex; align-items: center; flex-shrink: 0; padding: 3px 10px; border-radius: 999px;
+  font-size: 11px; font-weight: 600; line-height: 1.5; font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--view-accent) 72%, #3a3f52);
+  background: var(--view-accent-soft);
+  border: 1px solid color-mix(in srgb, var(--view-accent) 20%, #fff);
+}
+.panel-count:empty { display: none; }
+.panel-count.is-done { color: #1e9e5a; background: #e7f8ef; border-color: #cdeedb; }
+.panel-en { font-size: 9px; font-weight: 700; letter-spacing: 0.16em; white-space: nowrap; color: color-mix(in srgb, var(--view-accent) 26%, #9a94b8); }
+
+.today-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; align-items: stretch; }
+
+.quadrant-panel, .timeline-panel, .stat-panel, .mood-checkin, .mood-trend, .calendar-panel {
+  position: relative; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 18px; box-shadow: var(--shadow);
+}
+.quadrant-panel::before, .timeline-panel::before, .stat-panel::before, .mood-checkin::before, .mood-trend::before,
+.calendar-panel::before, .goal-card::before, .stat-card::before {
+  content: ""; position: absolute; top: 0; left: 20px; width: 72px; height: 4px;
+  border-radius: 0 0 4px 4px; opacity: 0.92; pointer-events: none;
+  background: linear-gradient(90deg,
+    #6c5ce7 0 12px, transparent 12px 15px,
+    #ff6b6b 15px 27px, transparent 27px 30px,
+    #ffa94d 30px 42px, transparent 42px 45px,
+    #2ecc71 45px 57px, transparent 57px 60px,
+    #4d96ff 60px 72px);
+}

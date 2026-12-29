@@ -1,0 +1,44 @@
+{
+  "name": "mosaic",
+  "version": "1.0.0",
+  "description": "MOSAIC —— 个人本机日程拼图桌面应用",
+  "main": "main.js",
+  "scripts": {
+    "start": "node server.js",
+    "electron": "electron .",
+    "dist": "electron-builder"
+  },
+  "build": {
+    "appId": "com.mosaic.app",
+    "productName": "Mosaic",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "server.js",
+      "server/**/*",
+      "public/**/*",
+      "package.json"
+    ],
+    "extraFiles": [
+      {
+        "from": "build/启动Mosaic.bat",
+        "to": "启动Mosaic.bat"
+      }
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        "dir"
+      ],
+      "icon": "build/icon.ico"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "latest"
+  },
+  "private": true
+}

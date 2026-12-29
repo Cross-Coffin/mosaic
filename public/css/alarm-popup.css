@@ -1,0 +1,18 @@
+/* Mosaic · 闹钟悬浮窗页面（alarm.html）专用：透明背景 + 卡片自适应 */
+html, body { background: transparent !important; background-color: transparent !important; overflow: hidden; margin: 0; padding: 0; width: 100%; }
+.popup-stage { box-sizing: border-box; padding: 12px; width: 100%; }
+.alarm-card {
+  max-width: none !important; max-height: none !important; overflow: visible !important;
+  border-radius: 22px;
+  box-shadow: 0 14px 34px rgba(10, 14, 34, 0.34), 0 3px 10px rgba(10, 14, 34, 0.18);
+  animation: popupIn .2s cubic-bezier(.2, .9, .3, 1.08);
+}
+@keyframes popupIn { from { opacity: 0; transform: translateY(-8px) scale(.985); } to { opacity: 1; transform: none; } }
+.alarm-stage { margin: 11px 18px 0; padding: 8px 12px 10px; }
+.alarm-hero-row { height: 68px; }
+.alarm-clock-svg { width: 56px; height: 56px; }
+.alarm-body { padding: 12px 18px 14px; }
+.alarm-title { font-size: 20px; }
+.alarm-quest { flex-wrap: nowrap; gap: 10px; }
+.alarm-quest-bricks i { width: 14px; }
+.alarm-snooze-row { flex-wrap: nowrap; }

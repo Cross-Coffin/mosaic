@@ -1,0 +1,20 @@
+/* Mosaic · 按钮 */
+/* ---------- 按钮 ---------- */
+.btn {
+  padding: 9px 16px; border: none; border-radius: 10px; font-size: 14px;
+  cursor: pointer; transition: all .15s; font-weight: 500;
+}
+.btn.primary {
+  background: linear-gradient(135deg, #7567ee, #6c5ce7);
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(108, 92, 231, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.btn.primary:hover { background: linear-gradient(135deg, #695be2, #5a49d6); }
+.btn.ghost { background: var(--panel); color: var(--text); border: 1px solid var(--border); }
+.btn.ghost:hover { background: #f0f1f6; }
+.btn.danger { background: #ffeaea; color: #d63031; }
+.btn.danger:hover { background: #ffdada; }
+.btn[hidden] { display: none; }
+.btn:focus-visible, .icon-btn:focus-visible, .mood-btn:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}

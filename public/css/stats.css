@@ -1,0 +1,32 @@
+/* Mosaic · 统计 */
+/* ---------- 统计 ---------- */
+.stat-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+.stat-card {
+  --tone: var(--accent); --tone-2: #a29bfe;
+  position: relative; overflow: hidden; background-color: var(--panel); background-image: radial-gradient(95% 80% at 100% 0%, color-mix(in srgb, var(--tone) 9%, transparent), transparent 70%);
+  border: 1px solid var(--border); border-radius: var(--radius); padding: 17px 18px 16px; box-shadow: var(--shadow);
+}
+.stat-card.tone-violet { --tone: #6c5ce7; --tone-2: #a29bfe; }
+.stat-card.tone-green { --tone: #2ecc71; --tone-2: #55efc4; }
+.stat-card.tone-orange { --tone: #ff9f43; --tone-2: #ffd6a5; }
+.stat-card.tone-blue { --tone: #4d96ff; --tone-2: #74b9ff; }
+.stat-top { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+.stat-mark { display: inline-grid; grid-template-columns: repeat(2, 7px); gap: 2px; }
+.stat-mark i { width: 7px; height: 7px; border-radius: 2.3px; display: block; background: var(--tone); }
+.stat-mark i:nth-child(2), .stat-mark i:nth-child(3) { background: var(--tone-2); opacity: 0.8; }
+.stat-mark i:nth-child(4) { background: var(--tone); opacity: 0.35; }
+.stat-en { font-size: 9px; font-weight: 700; letter-spacing: 0.16em; color: color-mix(in srgb, var(--tone) 42%, #9a94b8); }
+.stat-card .num { font-size: 30px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.stat-card .lbl { font-size: 12px; color: var(--text-sub); margin-top: 4px; }
+.stat-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.bar-chart { display: flex; flex-direction: column; gap: 13px; }
+.bar-row { display: flex; align-items: center; gap: 11px; }
+.bar-name { width: 92px; font-size: 13px; flex-shrink: 0; white-space: nowrap; display: flex; align-items: center; gap: 8px; color: #3f4455; }
+.bar-name::before { content: ""; width: 8px; height: 8px; border-radius: 2.5px; background: var(--bar-tone, var(--accent)); flex-shrink: 0; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+.bar-track { flex: 1; height: 22px; background: #f0f2f8; border-radius: 8px; padding: 3px; overflow: hidden; box-sizing: border-box; }
+.bar-fill {
+  height: 100%; min-width: 4px; border-radius: 5px; background-color: var(--bar-tone, var(--accent));
+  background-image: repeating-linear-gradient(90deg, transparent 0 8px, rgba(255, 255, 255, 0.82) 8px 10px);
+  transition: width .3s;
+}
+.bar-val { width: 46px; font-size: 12px; color: var(--text-sub); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }

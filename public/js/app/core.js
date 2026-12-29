@@ -1,0 +1,117 @@
+// Mosaic · 核心状态、常量与通用小工具
+
+const state = {
+  events: [],
+  goals: [],
+  moods: [],
+  settings: {},
+  stats: null,
+  currentView: 'today',
+  calAnchor: new Date(), // 日历当前月份锚点
+  selectedMood: null,
+  selectedExtra: null, // 「其他」托盘里选中的额外表情 id
+  extraOpen: false, // 「其他」托盘是否展开
+  editingEventId: null,
+  editingGoalId: null,
+  editingMilestone: null, // { goalId, milestoneId }
+  conflictCache: [], // 当前编辑事件与现有事件的冲突
+};
+
+const MOODS = [
+  { id: 'happy', label: '开心', emo: '😊' },
+  { id: 'calm', label: '平静', emo: '😌' },
+  { id: 'neutral', label: '一般', emo: '😐' },
+  { id: 'sad', label: '难过', emo: '😢' },
+  { id: 'angry', label: '生气', emo: '😠' },
+  { id: 'anxious', label: '焦虑', emo: '😰' },
+];
+
+const EXTRA_MOODS = [
+  { id: 'excited', label: '兴奋', emo: '🤩', tone: '#ffa94d' },
+  { id: 'proud', label: '得意', emo: '😎', tone: '#6c5ce7' },
+  { id: 'loved', label: '心动', emo: '🥰', tone: '#ff6b6b' },
+  { id: 'wronged', label: '委屈', emo: '🥺', tone: '#4d96ff' },
+  { id: 'tired', label: '疲惫', emo: '😪', tone: '#a8b0bf' },
+  { id: 'healed', label: '治愈', emo: '🌱', tone: '#2ecc71' },
+];
+
+const OTHER_MOOD = { label: '其他', emo: '✨', tone: '#a8b0bf' };
+
+const REMINDER_LEAD_PRESETS = [0, 5, 10, 30, 60, 120, 1440, 4320];
+
+const $ = (sel) => document.querySelector(sel);
+
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+async function api(method, path, body) {
+  const opt = { method, headers: {} };
+  if (body !== undefined) {
+    opt.headers['Content-Type'] = 'application/json';
+    opt.body = JSON.stringify(body);
+  }
+  const res = await fetch('/api' + path, opt);
+  if (!res.ok) {
+    let msg = `请求失败（${res.status}）`;
+    try { const e = await res.json(); if (e.error) msg = e.error; } catch (_) {}
+    throw new Error(msg);
+  }
+  return res.json();
+}
+
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => { t.hidden = true; }, 2200);
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function fmtDate(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+
+function todayStr() { return fmtDate(new Date()); }
+
+function eventStartDay(e) { return String(e && e.start || '').slice(0, 10); }
+
+function eventEndDay(e) { return String(e && (e.end || e.start) || '').slice(0, 10); }
+
+function isMultiDayEvent(e) { return eventEndDay(e) > eventStartDay(e); }
+
+function eventOnDate(e, ds) { return eventStartDay(e) <= ds && eventEndDay(e) >= ds; }
+
+function isDeferredOn(e, ds) { return Array.isArray(e.deferredDates) && e.deferredDates.includes(ds); }
+
+function dayDiff(fromDs, toDs) {
+  if (!fromDs || !toDs) return 0;
+  return Math.round((new Date(toDs + 'T00:00:00') - new Date(fromDs + 'T00:00:00')) / 86400000);
+}
+
+function fmtDateCn(s) {
+  if (!s) return '';
+  const d = new Date(s.slice(0, 10) + 'T00:00:00');
+  return `${d.getMonth() + 1}月${d.getDate()}日`;
+}
+
+function fmtStamp(s, withTime = true) {
+  if (!s) return '—';
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return String(s).slice(0, withTime ? 16 : 10);
+  const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return withTime ? `${date} ${pad(d.getHours())}:${pad(d.getMinutes())}` : date;
+}
+
+function weekDayCn(s) {
+  const d = new Date(s.slice(0, 10) + 'T00:00:00');
+  return '日一二三四五六'[d.getDay()];
+}
+
+function mosaicTiles() {
+  return '<span class="empty-mosaic" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
+}
+
+function emptyState(text) {
+  return `<div class="empty-state">${mosaicTiles()}<span class="empty-text">${text}</span></div>`;
+}
+
+export { state, MOODS, EXTRA_MOODS, OTHER_MOOD, REMINDER_LEAD_PRESETS, $, $$, api, toast, pad, fmtDate, todayStr, eventStartDay, eventEndDay, isMultiDayEvent, eventOnDate, isDeferredOn, dayDiff, fmtDateCn, fmtStamp, weekDayCn, mosaicTiles, emptyState };

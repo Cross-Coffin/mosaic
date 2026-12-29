@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MOSAIC</title>
+  <link rel="icon" type="image/png" href="/brand/mosaic-icon.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+  <div class="app">
+    <!-- 侧边栏 -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-logo"><img src="/brand/mosaic-icon.png" alt="" width="44" height="44" draggable="false"></div>
+        <div class="brand-name"><img src="/brand/mosaic-wordmark.svg" alt="MOSAIC" draggable="false"></div>
+      </div>
+      <nav class="nav" aria-label="主导航">
+        <button class="nav-item active" data-view="today">
+          <span class="nav-icon"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-today"/></svg></span>
+          <span class="nav-text"><span class="nav-label">今日</span><span class="nav-en">TODAY</span></span>
+        </button>
+        <button class="nav-item" data-view="calendar">
+          <span class="nav-icon"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-calendar"/></svg></span>
+          <span class="nav-text"><span class="nav-label">日历</span><span class="nav-en">CALENDAR</span></span>
+        </button>
+        <button class="nav-item" data-view="goals">
+          <span class="nav-icon"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-goals"/></svg></span>
+          <span class="nav-text"><span class="nav-label">目标</span><span class="nav-en">GOALS</span></span>
+        </button>
+        <button class="nav-item" data-view="mood">
+          <span class="nav-icon"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-mood"/></svg></span>
+          <span class="nav-text"><span class="nav-label">情绪</span><span class="nav-en">MOOD</span></span>
+        </button>
+        <button class="nav-item" data-view="stats">
+          <span class="nav-icon"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-stats"/></svg></span>
+          <span class="nav-text"><span class="nav-label">统计</span><span class="nav-en">STATS</span></span>
+        </button>
+      </nav>
+      <div class="sidebar-foot">
+        <button type="button" class="sidebar-settings" id="btn-open-settings" aria-haspopup="dialog" title="设置">
+          <span class="sidebar-settings-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ico-settings"/></svg></span>
+          <span class="sidebar-settings-text"><span class="sidebar-settings-label">设置</span><span class="sidebar-settings-en">SETTINGS</span></span>
+        </button>
+        <div class="today-date" id="sidebar-date"></div>
+      </div>
+      <div class="sidebar-resizer" id="sidebar-resizer" role="separator" aria-orientation="vertical"
+           aria-label="调整侧边栏宽度" aria-valuemin="216" aria-valuemax="360" aria-valuenow="240"
+           tabindex="0" title="拖动调整侧边栏宽度，双击恢复默认">
+        <span class="resize-tip" id="sidebar-resize-tip" aria-hidden="true">240 px</span>
+      </div>
+    </aside>
+
+    <!-- 主内容 -->
+    <main class="main">
+      <!-- 今日视图 -->
+      <section class="view active" id="view-today">
+        <header class="view-head">
+          <div class="view-heading">
+            <span class="view-emblem" aria-hidden="true"><svg class="view-ico" viewBox="0 0 24 24"><use href="#ico-today"/></svg></span>
+            <div>
+              <div class="view-kicker"><span class="kicker-index">01</span><span class="kicker-line"></span><span class="kicker-en">TODAY</span></div>
+              <h1 id="today-title">今日</h1>
+              <p class="sub" id="today-sub"></p>
+            </div>
+          </div>
+          <div class="view-tools">
+            <span class="view-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+            <button class="btn primary" id="btn-add-event">＋ 新建事件</button>
+          </div>
+        </header>
+
+        <div class="today-grid">
+          <!-- 四象限 -->
+          <div class="quadrant-panel">
+            <div class="panel-head">
+              <h2>优先级矩阵</h2>
+              <span class="panel-count" id="quad-count"></span>
+            </div>
+            <div class="quadrant">
+              <div class="quad-cell" id="q1">
+                <div class="quad-head"><span class="quad-key">Q1</span><span class="quad-name">重要且紧急</span><span class="quad-n" id="q1-count"></span></div>
+                <div class="quad-list" id="q1-list"></div>
+              </div>
+              <div class="quad-cell" id="q2">
+                <div class="quad-head"><span class="quad-key">Q2</span><span class="quad-name">重要不紧急</span><span class="quad-n" id="q2-count"></span></div>
+                <div class="quad-list" id="q2-list"></div>
+              </div>
+              <div class="quad-cell" id="q3">
+                <div class="quad-head"><span class="quad-key">Q3</span><span class="quad-name">不重要但紧急</span><span class="quad-n" id="q3-count"></span></div>
+                <div class="quad-list" id="q3-list"></div>
+              </div>
+              <div class="quad-cell" id="q4">
+                <div class="quad-head"><span class="quad-key">Q4</span><span class="quad-name">不重要不紧急</span><span class="quad-n" id="q4-count"></span></div>
+                <div class="quad-list" id="q4-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 今日时间线 -->
+          <div class="timeline-panel">
+            <div class="panel-head">
+              <h2>今日日程</h2>
+              <span class="panel-count" id="today-count"></span>
+            </div>
+            <div id="today-timeline" class="timeline"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 日历视图 -->
+      <section class="view" id="view-calendar">
+        <header class="view-head">
+          <div class="view-heading">
+            <span class="view-emblem" aria-hidden="true"><svg class="view-ico" viewBox="0 0 24 24"><use href="#ico-calendar"/></svg></span>
+            <div>
+              <div class="view-kicker"><span class="kicker-index">02</span><span class="kicker-line"></span><span class="kicker-en">CALENDAR</span></div>
+              <h1>日历</h1>
+              <p class="sub" id="cal-sub"></p>
+            </div>
+          </div>
+          <div class="view-tools">
+            <span class="view-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+            <div class="cal-nav">
+              <button class="btn ghost" id="cal-prev">‹</button>
+              <button class="btn ghost" id="cal-today">今天</button>
+              <button class="btn ghost" id="cal-next">›</button>
+            </div>
+          </div>
+        </header>
+        <div class="calendar-panel">
+          <div class="panel-head">
+            <h2>月历</h2>
+            <span class="panel-count" id="cal-count"></span>
+          </div>
+          <div class="calendar" id="calendar"></div>
+          <div class="cal-day-pop" id="cal-day-pop" hidden></div>
+          <div class="calendar-foot">
+            <div class="cal-legend" aria-label="事件类型图例">
+              <span><i style="--tile:#6c5ce7"></i>工作</span>
+              <span><i style="--tile:#4d96ff"></i>学习</span>
+              <span><i style="--tile:#2ecc71"></i>生活</span>
+              <span><i style="--tile:#ff6b6b"></i>健康</span>
+              <span><i style="--tile:#a8b0bf"></i>其他</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 目标视图 -->
+      <section class="view" id="view-goals">
+        <header class="view-head">
+          <div class="view-heading">
+            <span class="view-emblem" aria-hidden="true"><svg class="view-ico" viewBox="0 0 24 24"><use href="#ico-goals"/></svg></span>
+            <div>
+              <div class="view-kicker"><span class="kicker-index">03</span><span class="kicker-line"></span><span class="kicker-en">GOALS</span></div>
+              <h1>目标</h1>
+            </div>
+          </div>
+          <div class="view-tools">
+            <span class="view-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+            <button type="button" class="btn hall-entry-btn" id="btn-open-hall-goals" data-open-hall="list" title="打开陈列馆" aria-label="打开陈列馆">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-trophy-pixel"/></svg><span>陈列馆</span><span class="hall-entry-count" id="goals-hall-count" hidden>0</span>
+            </button>
+            <button class="btn primary" id="btn-add-goal">＋ 新建目标</button>
+          </div>
+        </header>
+        <div class="goal-list" id="goal-list"></div>
+      </section>
+
+      <!-- 情绪视图 -->
+      <section class="view" id="view-mood">
+        <header class="view-head">
+          <div class="view-heading">
+            <span class="view-emblem" aria-hidden="true"><svg class="view-ico" viewBox="0 0 24 24"><use href="#ico-mood"/></svg></span>
+            <div>
+              <div class="view-kicker"><span class="kicker-index">04</span><span class="kicker-line"></span><span class="kicker-en">MOOD</span></div>
+              <h1>情绪</h1>
+            </div>
+          </div>
+          <div class="view-tools">
+            <span class="view-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          </div>
+        </header>
+        <div class="mood-checkin">
+          <div class="panel-head">
+            <h2>今日心情便签</h2>
+            <span class="panel-count" id="mood-today-state"></span>
+          </div>
+          <div class="mood-buttons" id="mood-buttons"></div>
+          <!-- 「其他」托盘：收起时只露一个入口，点开再挑更贴切的表情 -->
+          <div class="mood-extras" id="mood-extras" hidden>
+            <div class="mood-extras-head">
+              <span class="mood-extras-title">更多表情</span>
+              <span class="mood-extras-hint">挑一个更贴近此刻的</span>
+            </div>
+            <div class="mood-extras-grid" id="mood-extras-grid" role="group" aria-label="更多表情"></div>
+          </div>
+          <div class="mood-compose">
+            <textarea class="input" id="mood-note" rows="2" placeholder="此刻的想法，随手记一笔（可选）"></textarea>
+            <button class="btn primary" id="btn-save-mood">记一笔</button>
+          </div>
+        </div>
+        <div class="mood-trend">
+          <div class="panel-head">
+            <h2>近 30 天趋势</h2>
+            <span class="panel-count" id="mood-trend-count"></span>
+          </div>
+          <div id="mood-trend" class="mood-trend-grid"></div>
+        </div>
+      </section>
+
+      <!-- 统计视图 -->
+      <section class="view" id="view-stats">
+        <header class="view-head">
+          <div class="view-heading">
+            <span class="view-emblem" aria-hidden="true"><svg class="view-ico" viewBox="0 0 24 24"><use href="#ico-stats"/></svg></span>
+            <div>
+              <div class="view-kicker"><span class="kicker-index">05</span><span class="kicker-line"></span><span class="kicker-en">STATS</span></div>
+              <h1>统计</h1>
+            </div>
+          </div>
+          <div class="view-tools">
+            <span class="view-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          </div>
+        </header>
+        <div class="stat-cards" id="stat-cards"></div>
+        <div class="stat-panels">
+          <div class="stat-panel">
+            <div class="panel-head">
+              <h2>事件类型分布</h2>
+              <span class="panel-en">BY TYPE</span>
+            </div>
+            <div id="stat-type" class="bar-chart"></div>
+          </div>
+          <div class="stat-panel">
+            <div class="panel-head">
+              <h2>优先级分布</h2>
+              <span class="panel-en">BY QUADRANT</span>
+            </div>
+            <div id="stat-quadrant" class="bar-chart"></div>
+          </div>
+        </div>
+        <div class="stat-panel hall-panel" id="hall-panel">
+          <div class="panel-head">
+            <div class="hall-head-left">
+              <h2>陈列馆</h2>
+              <span class="panel-en">HALL OF FAME</span>
+            </div>
+            <div class="hall-head-side">
+              <span class="hall-count-pill" id="hall-count-pill">0 座</span>
+              <button type="button" class="hall-enter-btn" id="hall-pick-quick" title="选择展示在预览的 4 座奖杯">挑选展示</button>
+              <button type="button" class="hall-enter-btn" data-open-hall="list">进入陈列馆<span aria-hidden="true">→</span></button>
+            </div>
+          </div>
+          <div class="hall-preview" id="hall-preview"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 事件编辑弹窗 -->
+  <div class="modal-backdrop" id="event-modal" hidden>
+    <div class="modal modal-event" role="dialog" aria-modal="true" aria-labelledby="event-modal-title">
+      <div class="modal-head">
+        <div class="modal-heading">
+          <span class="view-emblem modal-emblem" aria-hidden="true">
+            <svg class="view-ico" viewBox="0 0 24 24"><use href="#ico-today"/></svg>
+          </span>
+          <div class="modal-heading-text">
+            <div class="view-kicker">
+              <span class="kicker-index">01</span><span class="kicker-line"></span><span class="kicker-en" id="event-modal-kicker">NEW EVENT</span>
+            </div>
+            <h3 id="event-modal-title">新建事件</h3>
+          </div>
+        </div>
+        <div class="modal-tools">
+          <span class="view-swatches modal-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <button class="modal-close" data-close="event-modal" aria-label="关闭" title="关闭">×</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <label for="ev-title">标题</label>
+        <input class="input" id="ev-title" type="text" placeholder="要做什么？">
+        <div class="row">
+          <div>
+            <label for="ev-start">开始</label>
+            <input class="input" id="ev-start" type="datetime-local">
+          </div>
+          <div>
+            <label for="ev-end">结束</label>
+            <input class="input" id="ev-end" type="datetime-local">
+          </div>
+        </div>
+        <!-- 闹钟提醒选项：默认收起为一行，打开开关后展开彩砖预设与 0–72h 自定义 -->
+        <div class="ev-remind" id="ev-remind">
+          <div class="ev-remind-head">
+            <div class="ev-remind-label">
+              <svg class="ev-remind-bell" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-bell"/></svg>
+              <div class="ev-remind-heading">
+                <strong>闹钟提醒</strong>
+                <span class="ev-remind-sub" id="ev-remind-sub">未开启</span>
+              </div>
+            </div>
+            <button type="button" class="pixel-switch" id="ev-remind-enabled" role="switch" aria-checked="false" aria-label="开启闹钟提醒">
+              <span class="pixel-switch-track" aria-hidden="true"><span class="pixel-switch-thumb"><i></i><i></i></span></span>
+            </button>
+          </div>
+          <div class="ev-remind-body" id="ev-remind-body" hidden>
+            <div id="ev-remind-single">
+              <div class="remind-presets" id="ev-remind-presets" role="group" aria-label="提前提醒快捷选项（0 分钟到 72 小时）">
+                <button type="button" class="remind-chip" data-lead="0" aria-pressed="false">准时</button>
+                <button type="button" class="remind-chip" data-lead="5" aria-pressed="false">5分</button>
+                <button type="button" class="remind-chip active" data-lead="10" aria-pressed="true">10分</button>
+                <button type="button" class="remind-chip" data-lead="30" aria-pressed="false">30分</button>
+                <button type="button" class="remind-chip" data-lead="60" aria-pressed="false">1小时</button>
+                <button type="button" class="remind-chip" data-lead="120" aria-pressed="false">2小时</button>
+                <button type="button" class="remind-chip" data-lead="1440" aria-pressed="false">24小时</button>
+                <button type="button" class="remind-chip" data-lead="4320" aria-pressed="false">72小时</button>
+              </div>
+              <div class="remind-custom" id="ev-remind-custom" hidden>
+                <span class="remind-custom-label">自定义提前</span>
+                <span class="remind-num-wrap"><input class="input remind-num" id="ev-remind-hours" type="number" min="0" max="72" step="1" value="0" inputmode="numeric" aria-label="提前小时数（0 到 72）"><span>小时</span></span>
+                <span class="remind-num-wrap"><input class="input remind-num" id="ev-remind-mins" type="number" min="0" max="59" step="1" value="10" inputmode="numeric" aria-label="提前分钟数（0 到 59）"><span>分钟</span></span>
+              </div>
+              <div class="remind-foot">
+                <span class="remind-summary" id="ev-remind-summary" aria-live="polite"></span>
+                <span class="remind-foot-actions">
+                  <button type="button" class="remind-custom-toggle" data-custom-track="single" aria-expanded="false" aria-controls="ev-remind-custom">自定义…</button>
+                  <button type="button" class="remind-preview-btn" id="ev-remind-preview" data-preview-track="single" title="立即预览闹钟弹窗效果（不会保存事件，也不改变提醒排程）">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-bell"/></svg><span>预览闹钟</span>
+                  </button>
+                </span>
+              </div>
+            </div>
+            <!-- 跨天事件：开始前 / 截止前 两套独立闹钟 -->
+            <div id="ev-remind-multi" hidden>
+              <div class="remind-track" data-kind="start" id="ev-remind-track-start">
+                <div class="rt-head">
+                  <span class="rt-dot rt-dot-start" aria-hidden="true"></span>
+                  <button type="button" class="rt-toggle" id="ev-start-remind-toggle" aria-expanded="false" aria-controls="ev-start-remind-body">
+                    <span class="rt-heading">
+                      <strong>开始前提醒</strong>
+                      <span class="rt-sub" id="ev-start-remind-sub">未开启</span>
+                    </span>
+                    <svg class="rt-caret" viewBox="0 0 12 8" width="10" height="7" aria-hidden="true"><path d="M1 1.5l5 5 5-5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </button>
+                  <button type="button" class="pixel-switch rt-switch" id="ev-start-remind-enabled" role="switch" aria-checked="false" aria-label="开启开始前提醒">
+                    <span class="pixel-switch-track" aria-hidden="true"><span class="pixel-switch-thumb"><i></i><i></i></span></span>
+                  </button>
+                </div>
+                <div class="rt-body" id="ev-start-remind-body" hidden>
+                  <div class="remind-presets" role="group" aria-label="开始前提前量快捷选项">
+                    <button type="button" class="remind-chip" data-lead="0" aria-pressed="false">准时</button>
+                    <button type="button" class="remind-chip" data-lead="5" aria-pressed="false">5分</button>
+                    <button type="button" class="remind-chip active" data-lead="10" aria-pressed="true">10分</button>
+                    <button type="button" class="remind-chip" data-lead="30" aria-pressed="false">30分</button>
+                    <button type="button" class="remind-chip" data-lead="60" aria-pressed="false">1小时</button>
+                    <button type="button" class="remind-chip" data-lead="120" aria-pressed="false">2小时</button>
+                    <button type="button" class="remind-chip" data-lead="1440" aria-pressed="false">24小时</button>
+                    <button type="button" class="remind-chip" data-lead="4320" aria-pressed="false">72小时</button>
+                  </div>
+                  <div class="remind-custom" id="ev-start-remind-custom" hidden>
+                    <span class="remind-custom-label">自定义提前</span>
+                    <span class="remind-num-wrap"><input class="input remind-num" id="ev-start-remind-hours" type="number" min="0" max="72" step="1" value="0" inputmode="numeric" aria-label="开始前提醒提前小时数"><span>小时</span></span>
+                    <span class="remind-num-wrap"><input class="input remind-num" id="ev-start-remind-mins" type="number" min="0" max="59" step="1" value="10" inputmode="numeric" aria-label="开始前提醒提前分钟数"><span>分钟</span></span>
+                  </div>
+                  <div class="remind-foot">
+                    <span class="remind-summary" id="ev-start-remind-summary" aria-live="polite"></span>
+                    <span class="remind-foot-actions">
+                      <button type="button" class="remind-custom-toggle" data-custom-track="start" aria-expanded="false" aria-controls="ev-start-remind-custom">自定义…</button>
+                      <button type="button" class="remind-preview-btn" data-preview-track="start" title="预览开始前闹钟（不写入排程）">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-bell"/></svg><span>预览</span>
+                      </button>
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div class="remind-track" data-kind="due" id="ev-remind-track-due">
+                <div class="rt-head">
+                  <span class="rt-dot rt-dot-due" aria-hidden="true"></span>
+                  <button type="button" class="rt-toggle" id="ev-due-remind-toggle" aria-expanded="false" aria-controls="ev-due-remind-body">
+                    <span class="rt-heading">
+                      <strong>截止前提醒</strong>
+                      <span class="rt-sub" id="ev-due-remind-sub">未开启</span>
+                    </span>
+                    <svg class="rt-caret" viewBox="0 0 12 8" width="10" height="7" aria-hidden="true"><path d="M1 1.5l5 5 5-5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </button>
+                  <button type="button" class="pixel-switch rt-switch" id="ev-due-remind-enabled" role="switch" aria-checked="false" aria-label="开启截止前提醒">
+                    <span class="pixel-switch-track" aria-hidden="true"><span class="pixel-switch-thumb"><i></i><i></i></span></span>
+                  </button>
+                </div>
+                <div class="rt-body" id="ev-due-remind-body" hidden>
+                  <div class="remind-presets" role="group" aria-label="截止前提前量快捷选项">
+                    <button type="button" class="remind-chip" data-lead="0" aria-pressed="false">准时</button>
+                    <button type="button" class="remind-chip" data-lead="5" aria-pressed="false">5分</button>
+                    <button type="button" class="remind-chip" data-lead="10" aria-pressed="false">10分</button>
+                    <button type="button" class="remind-chip" data-lead="30" aria-pressed="false">30分</button>
+                    <button type="button" class="remind-chip active" data-lead="60" aria-pressed="true">1小时</button>
+                    <button type="button" class="remind-chip" data-lead="120" aria-pressed="false">2小时</button>
+                    <button type="button" class="remind-chip" data-lead="1440" aria-pressed="false">24小时</button>
+                    <button type="button" class="remind-chip" data-lead="4320" aria-pressed="false">72小时</button>
+                  </div>
+                  <div class="remind-custom" id="ev-due-remind-custom" hidden>
+                    <span class="remind-custom-label">自定义提前</span>
+                    <span class="remind-num-wrap"><input class="input remind-num" id="ev-due-remind-hours" type="number" min="0" max="72" step="1" value="1" inputmode="numeric" aria-label="截止前提醒提前小时数"><span>小时</span></span>
+                    <span class="remind-num-wrap"><input class="input remind-num" id="ev-due-remind-mins" type="number" min="0" max="59" step="1" value="0" inputmode="numeric" aria-label="截止前提醒提前分钟数"><span>分钟</span></span>
+                  </div>
+                  <div class="remind-foot">
+                    <span class="remind-summary" id="ev-due-remind-summary" aria-live="polite"></span>
+                    <span class="remind-foot-actions">
+                      <button type="button" class="remind-custom-toggle" data-custom-track="due" aria-expanded="false" aria-controls="ev-due-remind-custom">自定义…</button>
+                      <button type="button" class="remind-preview-btn" data-preview-track="due" title="预览截止前闹钟（不写入排程）">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-bell"/></svg><span>预览</span>
+                      </button>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="ev-more-toggle" id="ev-more-toggle" aria-expanded="false" aria-controls="ev-more-panel">
+          <span class="ev-more-label">
+            <span class="ev-more-dots" aria-hidden="true"><i></i><i></i><i></i></span>更多选项
+          </span>
+          <span class="ev-more-meta">
+            <span class="ev-more-count" id="ev-more-count" hidden></span>
+            <svg class="ev-more-caret" viewBox="0 0 12 8" width="11" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+        </button>
+        <div class="ev-more-panel" id="ev-more-panel" hidden>
+          <div class="row">
+            <div>
+              <label for="ev-location">地点</label>
+              <input class="input" id="ev-location" type="text">
+            </div>
+            <div>
+              <label for="ev-type">类型</label>
+              <select class="input" id="ev-type">
+                <option value="work">工作</option>
+                <option value="study">学习</option>
+                <option value="life">生活</option>
+                <option value="health">健康</option>
+                <option value="other">其他</option>
+              </select>
+            </div>
+          </div>
+          <label for="ev-description">描述</label>
+          <textarea class="input" id="ev-description" rows="2"></textarea>
+          <div class="row checks">
+            <label class="check"><input type="checkbox" id="ev-important"> 重要</label>
+            <label class="check"><input type="checkbox" id="ev-urgent"> 紧急</label>
+            <label class="check"><input type="checkbox" id="ev-allday"> 全天</label>
+          </div>
+        </div>
+        <div class="conflict-warn" id="ev-conflicts" hidden></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn danger modal-delete" id="btn-delete-event" hidden>删除事件</button>
+        <div class="modal-actions">
+          <button class="btn ghost" data-close="event-modal">取消</button>
+          <button class="btn primary" id="btn-save-event">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 目标编辑弹窗 -->
+  <div class="modal-backdrop" id="goal-modal" hidden>
+    <div class="modal modal-goal" role="dialog" aria-modal="true" aria-labelledby="goal-modal-title">
+      <div class="modal-head">
+        <div class="modal-heading">
+          <span class="view-emblem modal-emblem" aria-hidden="true">
+            <svg class="view-ico" viewBox="0 0 24 24"><use href="#ico-goals"/></svg>
+          </span>
+          <div class="modal-heading-text">
+            <div class="view-kicker">
+              <span class="kicker-index">03</span><span class="kicker-line"></span><span class="kicker-en" id="goal-modal-kicker">NEW GOAL</span>
+            </div>
+            <h3 id="goal-modal-title">新建目标</h3>
+          </div>
+        </div>
+        <div class="modal-tools">
+          <span class="view-swatches modal-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <button class="modal-close" data-close="goal-modal" aria-label="关闭" title="关闭">×</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <label for="goal-title">目标标题</label>
+        <input class="input" id="goal-title" type="text" placeholder="想达成什么？">
+        <div class="row">
+          <div>
+            <label for="goal-type">类型</label>
+            <select class="input" id="goal-type">
+              <option value="long">长期目标</option>
+              <option value="short">短期目标</option>
+            </select>
+          </div>
+          <div>
+            <label for="goal-deadline">截止日期</label>
+            <input class="input" id="goal-deadline" type="date">
+          </div>
+        </div>
+        <label for="goal-description">描述</label>
+        <textarea class="input" id="goal-description" rows="2"></textarea>
+        <label>里程碑</label>
+        <div class="ms-builder" id="goal-ms-list"></div>
+        <button type="button" class="ms-add" id="goal-ms-add" aria-label="添加里程碑" title="添加里程碑">
+          <span class="ms-add-tile" aria-hidden="true">＋</span>
+        </button>
+      </div>
+      <div class="modal-foot">
+        <div class="modal-actions">
+          <button class="btn ghost" data-close="goal-modal">取消</button>
+          <button class="btn primary" id="btn-save-goal">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 里程碑编辑弹窗 -->
+  <div class="modal-backdrop" id="milestone-modal" hidden>
+    <div class="modal modal-goal" role="dialog" aria-modal="true" aria-labelledby="milestone-modal-title">
+      <div class="modal-head">
+        <div class="modal-heading">
+          <span class="view-emblem modal-emblem" aria-hidden="true">
+            <svg class="view-ico" viewBox="0 0 24 24"><use href="#ico-goals"/></svg>
+          </span>
+          <div class="modal-heading-text">
+            <div class="view-kicker">
+              <span class="kicker-index">03</span><span class="kicker-line"></span><span class="kicker-en">EDIT MILESTONE</span>
+            </div>
+            <h3 id="milestone-modal-title">编辑里程碑</h3>
+          </div>
+        </div>
+        <div class="modal-tools">
+          <span class="view-swatches modal-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <button class="modal-close" data-close="milestone-modal" aria-label="关闭" title="关闭">×</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="modal-context"><span>所属目标</span><b id="ms-goal-name"></b></div>
+        <label for="ms-title">里程碑标题</label>
+        <input class="input" id="ms-title" type="text" placeholder="里程碑要达成什么？">
+        <label for="ms-due">截止日期（可选）</label>
+        <input class="input" id="ms-due" type="date">
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="ms-done"> 已完成</label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn danger modal-delete" id="btn-delete-milestone">删除里程碑</button>
+        <div class="modal-actions">
+          <button class="btn ghost" data-close="milestone-modal">取消</button>
+          <button class="btn primary" id="btn-save-milestone">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 达成目标二次确认：纯肯定式确认，拼上最后一块 -->
+  <div class="modal-backdrop" id="goal-achieve-modal" hidden>
+    <div class="modal modal-goal modal-achieve" role="dialog" aria-modal="true" aria-labelledby="goal-achieve-title" aria-describedby="goal-achieve-sub">
+      <div class="modal-head">
+        <div class="modal-heading">
+          <span class="view-emblem modal-emblem" aria-hidden="true">
+            <svg class="view-ico" viewBox="0 0 24 24"><use href="#ico-goals"/></svg>
+          </span>
+          <div class="modal-heading-text">
+            <div class="view-kicker">
+              <span class="kicker-index">03</span><span class="kicker-line"></span><span class="kicker-en">FINAL STEP</span>
+            </div>
+            <h3 id="goal-achieve-title">达成目标</h3>
+          </div>
+        </div>
+        <div class="modal-tools">
+          <span class="view-swatches modal-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <button type="button" class="modal-close" id="goal-achieve-close" aria-label="关闭" title="关闭">×</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="ga-goal-box">
+          <span class="ga-goal-kicker">GOAL</span>
+          <div class="ga-goal-name" id="goal-achieve-name"></div>
+        </div>
+        <div class="ga-stage">
+          <div class="ga-bricks" id="goal-achieve-bricks" aria-hidden="true"></div>
+          <div class="ga-meta">
+            <span class="ga-ms-count" id="goal-achieve-count"></span>
+            <span class="ga-sub" id="goal-achieve-sub">最后一块拼图，就位</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <div class="modal-actions">
+          <button type="button" class="btn ghost" id="goal-achieve-cancel">取消</button>
+          <button type="button" class="btn primary" id="goal-achieve-confirm">确认达成</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 删除二次确认：事件 / 目标 / 里程碑共用（彩砖画布家族 · 珊瑚红语义） -->
+  <div class="modal-backdrop modal-del-backdrop" id="delete-confirm-modal" hidden>
+    <div class="modal modal-del" role="dialog" aria-modal="true" aria-labelledby="delete-confirm-title">
+      <div class="modal-head">
+        <div class="modal-heading">
+          <span class="view-emblem modal-emblem" aria-hidden="true">
+            <svg class="view-ico" viewBox="0 0 24 24"><use href="#ico-trash-pixel"/></svg>
+          </span>
+          <div class="modal-heading-text">
+            <div class="view-kicker">
+              <span class="kicker-index" id="delete-confirm-index">01</span><span class="kicker-line"></span><span class="kicker-en" id="delete-confirm-kicker">REMOVE EVENT</span>
+            </div>
+            <h3 id="delete-confirm-title">删除事件</h3>
+          </div>
+        </div>
+        <div class="modal-tools">
+          <span class="view-swatches modal-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <button type="button" class="modal-close" id="delete-confirm-close" aria-label="关闭" title="关闭">×</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="del-target-box">
+          <span class="del-target-kicker" id="delete-confirm-kind">EVENT</span>
+          <div class="del-target-name" id="delete-confirm-name"></div>
+          <div class="del-target-meta" id="delete-confirm-meta"></div>
+        </div>
+        <div class="del-stage" aria-hidden="true">
+          <div class="del-bricks" id="delete-confirm-bricks"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <div class="modal-actions">
+          <button type="button" class="btn ghost" id="delete-confirm-cancel">取消</button>
+          <button type="button" class="btn del-confirm-btn" id="delete-confirm-confirm">确认删除</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 设置浮层：声音设置（闹钟提醒 / 成就系统 各自独立音量） -->
+  <div class="modal-backdrop" id="settings-modal" hidden>
+    <div class="modal modal-settings" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-head">
+        <div class="modal-heading">
+          <span class="view-emblem modal-emblem" aria-hidden="true">
+            <svg class="view-ico" viewBox="0 0 24 24"><use href="#ico-settings"/></svg>
+          </span>
+          <div class="modal-heading-text">
+            <div class="view-kicker">
+              <span class="kicker-index">06</span><span class="kicker-line"></span><span class="kicker-en">SETTINGS</span>
+            </div>
+            <h3 id="settings-title">设置</h3>
+          </div>
+        </div>
+        <div class="modal-tools">
+          <span class="view-swatches modal-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <button type="button" class="modal-close" id="settings-close" aria-label="关闭" title="关闭">×</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="settings-section-title"><span class="settings-bricks" aria-hidden="true"><i></i><i></i><i></i></span>声音</div>
+        <div class="vol-card vol-card-alarm">
+          <div class="vol-head">
+            <span class="vol-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ico-bell"/></svg></span>
+            <span class="vol-name" id="alarm-volume-label">闹钟提醒</span>
+            <output class="vol-value" id="alarm-volume-value" for="alarm-volume">100%</output>
+            <button type="button" class="vol-try" id="alarm-volume-try">试听</button>
+          </div>
+          <input type="range" class="vol-slider" id="alarm-volume" min="0" max="100" step="5" value="100" aria-labelledby="alarm-volume-label" aria-valuetext="100%">
+        </div>
+        <div class="vol-card vol-card-ach">
+          <div class="vol-head">
+            <span class="vol-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ico-medal-ceremony"/></svg></span>
+            <span class="vol-name" id="achievement-volume-label">成就系统</span>
+            <output class="vol-value" id="achievement-volume-value" for="achievement-volume">100%</output>
+            <button type="button" class="vol-try" id="achievement-volume-try">试听</button>
+          </div>
+          <input type="range" class="vol-slider" id="achievement-volume" min="0" max="100" step="5" value="100" aria-labelledby="achievement-volume-label" aria-valuetext="100%">
+        </div>
+      </div>
+      <div class="modal-foot">
+        <div class="modal-actions">
+          <button type="button" class="btn primary" id="settings-done">完成</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 情绪详情浮层：点击表情放大，左侧大表情 + 右侧时间与记录，背景虚化 -->
+  <div class="mood-detail" id="mood-detail" hidden role="dialog" aria-modal="true" aria-label="情绪记录详情">
+    <div class="mood-detail-card" id="mood-detail-card">
+      <button class="mood-detail-close" data-close-mood aria-label="关闭" title="关闭">×</button>
+      <div class="mood-detail-emo" id="mood-detail-emo" aria-hidden="true"></div>
+      <div class="mood-detail-body">
+        <div class="mood-detail-label" id="mood-detail-label"></div>
+        <div class="mood-detail-time" id="mood-detail-time"></div>
+        <div class="mood-detail-note" id="mood-detail-note"></div>
+        <button class="mood-detail-del" id="mood-detail-del">删除这条</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 成就浮层：完成里程碑弹阶段成就；最后一步「达成目标」确认后弹 is-complete 目标达成奖杯 -->
+  <div class="achievement" id="achievement" hidden role="dialog" aria-modal="true" aria-labelledby="ach-title" aria-describedby="ach-sub">
+    <div class="ach-confetti" id="ach-confetti" aria-hidden="true"></div>
+    <div class="ach-card">
+      <span class="ach-topline" aria-hidden="true"></span>
+      <button type="button" class="ach-close" id="ach-close" aria-label="关闭" title="关闭">×</button>
+      <div class="ach-eyebrow" id="ach-eyebrow">成就解锁 · ACHIEVEMENT UNLOCKED</div>
+      <div class="ach-emblem" aria-hidden="true">
+        <span class="ach-rays"></span>
+        <span class="ach-spark ach-spark-1"></span>
+        <span class="ach-spark ach-spark-2"></span>
+        <span class="ach-spark ach-spark-3"></span>
+        <span class="ach-medal"><svg viewBox="0 0 24 24"><use href="#ico-trophy"/></svg></span>
+      </div>
+      <div class="ach-label" id="ach-label">里程碑达成</div>
+      <h3 class="ach-title" id="ach-title"></h3>
+      <p class="ach-sub" id="ach-sub"></p>
+      <div class="ach-progress">
+        <div class="ach-bricks" id="ach-bricks" aria-hidden="true"></div>
+        <div class="ach-progress-text" id="ach-progress-text"></div>
+      </div>
+      <button type="button" class="btn primary ach-btn" id="ach-ok">继续前进</button>
+    </div>
+  </div>
+
+  <!-- 陈列馆：统计区入口与目标区入口共用；list 展示全部收录奖杯，detail 展示单座大奖杯与目标/里程碑完成时间 -->
+  <div class="hall-overlay" id="hall-modal" hidden role="dialog" aria-modal="true" aria-labelledby="hall-title">
+    <div class="hall-page">
+      <span class="hall-topline" aria-hidden="true"></span>
+      <div class="hall-page-head">
+        <div class="hall-page-heading">
+          <span class="hall-head-emblem" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ico-trophy"/></svg></span>
+          <div>
+            <div class="hall-kicker">HALL OF FAME</div>
+            <h3 id="hall-title">陈列馆</h3>
+          </div>
+        </div>
+        <div class="hall-page-head-right">
+          <span class="hall-total-pill" id="hall-total-pill">0 座</span>
+          <button type="button" class="hall-bar-btn hall-pick-btn" id="hall-pick-btn" hidden>挑选展示</button>
+          <button type="button" class="hall-close" id="hall-close" aria-label="关闭陈列馆" title="关闭">×</button>
+        </div>
+      </div>
+      <div class="hall-page-body">
+        <div id="hall-view-list">
+          <div class="hall-pick-bar" id="hall-pick-bar" hidden>
+            <div class="hall-pick-progress">
+              <span class="hall-pick-slots" id="hall-pick-slots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+              <span class="hall-pick-count" id="hall-pick-count">已选 0 / 4</span>
+            </div>
+            <button type="button" class="hall-pick-reset" id="hall-pick-reset">恢复最近 4 座</button>
+          </div>
+          <div class="hall-grid" id="hall-grid"></div>
+        </div>
+        <div id="hall-view-detail" hidden>
+          <div class="hall-detail-bar">
+            <button type="button" class="hall-bar-btn" id="hall-back"><span aria-hidden="true">←</span> 全部奖杯</button>
+            <span class="hall-pos" id="hall-pos"></span>
+            <button type="button" class="hall-bar-btn hall-restore-btn" id="hall-restore">移回目标区</button>
+          </div>
+          <div class="hall-ach-card" id="hall-ach-card"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 闹钟提醒浮层：马赛克像素风 + 温和游戏正向激励。绝不自动消失，只由用户「停止 / N分钟后提醒我 / Esc」关闭 -->
+  <div class="alarm-layer" id="alarm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="alarm-title" aria-describedby="alarm-meta">
+    <div class="alarm-card">
+      <span class="alarm-topline" aria-hidden="true"></span>
+      <div class="alarm-head">
+        <div class="alarm-kicker">
+          <span class="alarm-kicker-dot" aria-hidden="true"></span>
+          <span id="alarm-eyebrow">时光补给 · TIME CHECKPOINT</span>
+        </div>
+        <div class="alarm-head-actions">
+          <button type="button" class="alarm-sound-btn" id="alarm-sound-btn" aria-pressed="true" title="开关提醒轻响">
+            <span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i></span><span id="alarm-sound-label">轻响开</span>
+          </button>
+          <button type="button" class="alarm-close" id="alarm-close" aria-label="停止提醒并关闭" title="停止提醒并关闭（Esc）">×</button>
+        </div>
+      </div>
+
+      <div class="alarm-stage" aria-hidden="true">
+        <div class="alarm-quest-top">
+          <span class="quest-chip">PIXEL TIME</span>
+          <span class="quest-hearts"><i class="px-heart"></i><i class="px-heart"></i><i class="px-heart"></i></span>
+        </div>
+        <div class="alarm-hero-row">
+          <div class="alarm-side-decor left">
+            <span class="px-note px-note-1"></span>
+            <span class="px-spark px-spark-1"></span>
+          </div>
+          <div class="alarm-clock-box">
+            <span class="alarm-wave wave-l"></span>
+            <svg class="alarm-clock-svg" viewBox="0 0 64 64"><use href="#ico-clock-pixel"/></svg>
+            <span class="alarm-wave wave-r"></span>
+          </div>
+          <div class="alarm-side-decor right">
+            <span class="px-spark px-spark-2"></span>
+            <span class="px-note px-note-2"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="alarm-body">
+        <div class="alarm-tags">
+          <span class="alarm-pill" id="alarm-lead-pill">提前 10 分钟</span>
+          <span class="alarm-queue-pill" id="alarm-queue-pill" hidden></span>
+        </div>
+        <h3 class="alarm-title" id="alarm-title"></h3>
+        <div class="alarm-meta" id="alarm-meta"></div>
+
+        <div class="alarm-quest" id="alarm-quest">
+          <div class="alarm-quest-text">
+            <span class="alarm-quest-label">今日点亮</span>
+            <span class="alarm-quest-val" id="alarm-quest-text"></span>
+          </div>
+          <div class="alarm-quest-bricks" id="alarm-quest-bricks" aria-hidden="true"></div>
+        </div>
+
+        <div class="alarm-snooze-box" id="alarm-snooze-box">
+          <div class="alarm-snooze-head">
+            <label for="alarm-snooze-min">多少分钟后提醒我</label>
+          </div>
+          <div class="alarm-snooze-presets" id="alarm-snooze-presets" role="group" aria-label="稍后提醒快捷分钟数">
+            <button type="button" class="snooze-chip" data-min="5" aria-pressed="false">5 分钟</button>
+            <button type="button" class="snooze-chip active" data-min="10" aria-pressed="true">10 分钟</button>
+            <button type="button" class="snooze-chip" data-min="15" aria-pressed="false">15 分钟</button>
+            <button type="button" class="snooze-chip" data-min="30" aria-pressed="false">30 分钟</button>
+            <button type="button" class="snooze-chip" data-min="60" aria-pressed="false">1 小时</button>
+            <button type="button" class="snooze-chip" data-min="120" aria-pressed="false">2 小时</button>
+          </div>
+          <div class="alarm-snooze-row">
+            <div class="snooze-stepper">
+              <button type="button" class="snooze-step" id="alarm-snooze-dec" aria-label="减少 5 分钟">−</button>
+              <input class="input snooze-input" id="alarm-snooze-min" type="number" min="1" max="1440" step="1" value="10" inputmode="numeric" aria-label="多少分钟后提醒我（1 到 1440 分钟）" aria-describedby="alarm-snooze-hint">
+              <button type="button" class="snooze-step" id="alarm-snooze-inc" aria-label="增加 5 分钟">+</button>
+              <span class="snooze-unit">分钟</span>
+            </div>
+            <span class="alarm-snooze-hint" id="alarm-snooze-hint" aria-live="polite" hidden></span>
+          </div>
+        </div>
+
+        <div class="alarm-actions">
+          <button type="button" class="btn alarm-stop-btn" id="alarm-stop-btn">停止</button>
+          <button type="button" class="btn primary alarm-snooze-btn" id="alarm-snooze-btn">10 分钟后提醒我</button>
+        </div>
+        <div class="alarm-sub-actions">
+          <button type="button" class="alarm-done-link" id="alarm-done-btn">
+            <span class="done-mini-brick" aria-hidden="true"></span><span>点亮这块拼图</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <script type="module" src="/js/app/main.js"></script>
+</body>
+</html>

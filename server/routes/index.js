@@ -1,0 +1,11 @@
+// 各资源路由处理器：resource 段 → 处理函数
+'use strict';
+
+module.exports = {
+  events: require('./events'),
+  reminders: require('./reminders'),
+  goals: require('./goals'),
+  moods: require('./moods'),
+  stats: require('./stats'),
+  settings: require('./settings'),
+};

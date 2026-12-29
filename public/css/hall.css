@@ -1,0 +1,245 @@
+/* Mosaic · 目标陈列馆 */
+/* ---------- 陈列馆：目标收录入口 + 统计区预览 + 全馆/成就详情二级页 ---------- */
+.goal-foot-end { margin-left: auto; display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.goal-foot-end .goal-final-done { margin-left: 0; }
+.goal-archive-btn.btn {
+  display: inline-flex; align-items: center; gap: 6px; margin-left: 0;
+  padding: 6px 12px; font-size: 12.5px; font-weight: 700; border-radius: 9px;
+  color: #965812; background: linear-gradient(135deg, #fffaf0, #ffe8c2);
+  border: 1px solid rgba(243, 156, 43, 0.48); white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(243, 156, 43, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+.goal-archive-btn.btn:hover {
+  background: linear-gradient(135deg, #fff3dc, #ffdda8); border-color: rgba(243, 156, 43, 0.72);
+  transform: translateY(-1px);
+}
+.goal-archive-btn.btn:disabled { opacity: .6; cursor: default; transform: none; }
+.goal-archive-btn svg { width: 19px; height: 19px; display: block; }
+
+.hall-entry-btn.btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 8px 13px; font-size: 13px; font-weight: 600; border-radius: 10px;
+  color: #965812; background: linear-gradient(135deg, #fffaf0, #ffefd4);
+  border: 1px solid rgba(243, 156, 43, 0.4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.hall-entry-btn.btn:hover { background: linear-gradient(135deg, #fff3dc, #ffe4b8); border-color: rgba(243, 156, 43, 0.68); transform: translateY(-1px); }
+.hall-entry-btn svg { width: 20px; height: 20px; display: block; }
+.hall-entry-count {
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+  background: linear-gradient(135deg, #f5a63b, #ef9220); color: #fff;
+  font-size: 11px; font-weight: 700; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums;
+}
+.hall-entry-count[hidden] { display: none; }
+
+.hall-panel { margin-top: 20px; }
+.hall-head-left { display: flex; align-items: center; gap: 10px; }
+.hall-head-side { display: flex; align-items: center; gap: 12px; }
+.hall-count-pill {
+  padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+  color: #9a5b12; background: #fff6e6; box-shadow: inset 0 0 0 1px rgba(255, 169, 77, 0.34);
+  font-variant-numeric: tabular-nums;
+}
+.hall-enter-btn {
+  display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 8px;
+  border: none; background: transparent; color: var(--accent); font-size: 13px; font-weight: 600;
+  cursor: pointer; font-family: inherit; transition: background .15s ease;
+}
+.hall-enter-btn:hover { background: rgba(108, 92, 231, 0.08); }
+#hall-pick-quick { color: #965812; }
+#hall-pick-quick:hover { background: rgba(255, 169, 77, 0.14); }
+
+.hall-preview-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.hall-trophy {
+  position: relative;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 16px 12px 14px; border-radius: 16px; border: 1px solid #e9ecf5;
+  background: radial-gradient(110% 60% at 50% 0%, rgba(255, 214, 165, 0.22), transparent 62%), linear-gradient(180deg, #fcfdff, #f6f8fd);
+  cursor: pointer; font-family: inherit; color: inherit; text-align: center;
+  transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+}
+.hall-trophy:hover {
+  transform: translateY(-2px); border-color: rgba(255, 169, 77, 0.55);
+  box-shadow: 0 10px 22px rgba(243, 156, 43, 0.14);
+}
+.hall-niche {
+  position: relative; width: 84px; height: 84px; border-radius: 22px; display: grid; place-items: center;
+  background: radial-gradient(120% 120% at 30% 15%, #343a5c, #1b1e2c 70%);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.92), 0 0 0 4px rgba(255, 169, 77, 0.38), 0 8px 18px rgba(27, 30, 44, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  margin-bottom: 4px;
+}
+.hall-niche svg { width: 52px; height: 52px; display: block; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.3)); }
+.hall-trophy-name { width: 100%; font-size: 13.5px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hall-trophy-date { font-size: 11.5px; color: #8a7a5c; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+
+.hall-overlay {
+  position: fixed; inset: 0; z-index: 160; display: grid; place-items: center; padding: 24px;
+  background: rgba(16, 20, 36, 0.56); backdrop-filter: blur(12px) saturate(1.08); -webkit-backdrop-filter: blur(12px) saturate(1.08);
+  animation: achFade .2s ease;
+}
+.hall-overlay[hidden], body.hall-open .hall-overlay[hidden] { display: none; }
+body.hall-open { overflow: hidden; }
+.hall-page {
+  position: relative; width: 100%; max-width: 920px; max-height: calc(100vh - 48px);
+  display: flex; flex-direction: column; overflow: hidden;
+  background: radial-gradient(110% 45% at 50% 0%, rgba(255, 214, 165, 0.28), transparent 64%), #fff;
+  border: 1px solid var(--border); border-radius: 24px;
+  box-shadow: 0 30px 80px rgba(10, 14, 34, 0.36); animation: achPop .3s cubic-bezier(.2, .9, .3, 1.15);
+}
+.hall-topline {
+  position: absolute; top: 0; left: 24px; width: 72px; height: 4px; z-index: 2; pointer-events: none;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(90deg, #6c5ce7 0 12px, transparent 12px 15px, #ff6b6b 15px 27px, transparent 27px 30px, #ffa94d 30px 42px, transparent 42px 45px, #2ecc71 45px 57px, transparent 57px 60px, #4d96ff 60px 72px);
+}
+.hall-page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 24px 16px; border-bottom: 1px solid #f0edf8; }
+.hall-page-heading { display: flex; align-items: center; gap: 13px; min-width: 0; }
+.hall-head-emblem {
+  width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0; display: grid; place-items: center;
+  background: radial-gradient(120% 120% at 30% 15%, #343a5c, #1b1e2c 70%);
+  box-shadow: 0 4px 10px rgba(27, 30, 44, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.hall-head-emblem svg { width: 28px; height: 28px; display: block; }
+.hall-kicker { font-size: 9.5px; font-weight: 700; letter-spacing: .17em; color: #b07a2a; }
+.hall-page-head h3 { margin: 2px 0 0; font-size: 21px; font-weight: 700; color: var(--text); }
+.hall-page-head-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.hall-total-pill {
+  padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #9a5b12;
+  background: #fff5e4; box-shadow: inset 0 0 0 1px rgba(255, 169, 77, 0.34); font-variant-numeric: tabular-nums;
+}
+.hall-total-pill[hidden] { display: none; }
+.hall-close {
+  width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center;
+  border: 1px solid var(--border); background: rgba(255, 255, 255, 0.86); color: #8a90a0;
+  font-size: 19px; line-height: 1; cursor: pointer; transition: all .15s ease;
+}
+.hall-close:hover { background: #fff0f0; border-color: rgba(255, 107, 107, 0.4); color: #d63031; }
+.hall-page-body { padding: 20px 24px 24px; overflow-y: auto; min-height: 0; }
+#hall-view-list[hidden], #hall-view-detail[hidden] { display: none; }
+.hall-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.hall-grid > .empty-state { grid-column: 1 / -1; }
+.hall-grid .hall-niche { width: 92px; height: 92px; border-radius: 24px; }
+.hall-grid .hall-niche svg { width: 58px; height: 58px; }
+.hall-grid .hall-trophy-name { font-size: 14px; }
+
+.hall-detail-bar { max-width: 560px; margin: 0 auto 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.hall-bar-btn {
+  display: inline-flex; align-items: center; gap: 5px; padding: 7px 12px; border-radius: 9px;
+  border: 1px solid var(--border); background: #fff; color: #4c5265; font-size: 12.5px; font-weight: 600;
+  font-family: inherit; cursor: pointer; transition: all .15s ease;
+}
+.hall-bar-btn:hover { background: #f7f5ff; border-color: rgba(108, 92, 231, 0.35); color: var(--accent); }
+.hall-bar-btn:disabled { opacity: .6; cursor: default; }
+.hall-restore-btn { color: #965812; border-color: rgba(243, 156, 43, 0.38); background: #fffcf6; }
+.hall-restore-btn:hover { background: #fff5e2; border-color: rgba(243, 156, 43, 0.6); color: #9a5b12; }
+.hall-pos { font-size: 12px; font-weight: 600; color: #9aa1b2; font-variant-numeric: tabular-nums; }
+.hall-pos:empty { display: none; }
+
+.hall-ach-card {
+  position: relative; max-width: 560px; margin: 0 auto; padding: 24px 24px 22px; text-align: center; overflow: hidden;
+  border-radius: 20px; border: 1px solid rgba(255, 169, 77, 0.3);
+  background: radial-gradient(120% 58% at 50% 0%, rgba(255, 196, 100, 0.38), transparent 64%), #fff;
+  box-shadow: 0 10px 28px rgba(40, 50, 90, 0.06);
+}
+.hall-ach-card::before {
+  content: ""; position: absolute; top: 0; left: 24px; width: 72px; height: 4px; border-radius: 0 0 4px 4px;
+  background: linear-gradient(90deg, #6c5ce7 0 12px, transparent 12px 15px, #ff6b6b 15px 27px, transparent 27px 30px, #ffa94d 30px 42px, transparent 42px 45px, #2ecc71 45px 57px, transparent 57px 60px, #4d96ff 60px 72px);
+}
+.hall-hero { position: relative; width: 144px; height: 144px; margin: 0 auto 4px; display: grid; place-items: center; }
+.hall-hero-medal {
+  position: relative; width: 112px; height: 112px; border-radius: 32px; display: grid; place-items: center;
+  background: radial-gradient(120% 120% at 30% 15%, #343a5c, #1b1e2c 70%);
+  box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.9), 0 0 0 7px rgba(255, 169, 77, 0.55), 0 16px 36px rgba(255, 169, 77, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.hall-hero-medal svg { width: 70px; height: 70px; display: block; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.32)); }
+.hall-ach-pill {
+  display: inline-block; margin-top: 6px; padding: 3px 12px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 700; letter-spacing: .08em; color: #8f5410;
+  background: linear-gradient(120deg, #ffeccd, #ffd79c); box-shadow: inset 0 0 0 1px rgba(255, 169, 77, 0.3);
+}
+.hall-detail-title { margin: 10px 0 0; font-size: 20px; font-weight: 700; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
+
+.hall-record-list { margin-top: 18px; text-align: left; border-radius: 14px; background: #fafbfe; border: 1px solid #edf0f6; overflow: hidden; }
+.hall-record-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 14px 9px; font-size: 11.5px; font-weight: 600; color: var(--text-sub); }
+.hall-record-count { font-variant-numeric: tabular-nums; }
+.hall-record-rows { max-height: 256px; overflow-y: auto; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 4px; }
+.hall-record-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; background: #fff; border: 1px solid #eef1f7; }
+.hall-record-row.is-goal { background: linear-gradient(120deg, #fffaf0, #fff3dd); border-color: rgba(255, 169, 77, 0.34); }
+.hall-record-row.is-pending .hall-record-title { color: #8d94a6; font-weight: 500; }
+.hall-record-ico { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; background: #fff4e3; flex-shrink: 0; }
+.hall-record-ico svg { width: 19px; height: 19px; display: block; }
+.hall-record-ico.goal-medal { background: rgba(255, 255, 255, 0.7); }
+.hall-record-ico.goal-medal svg { width: 21px; height: 21px; }
+.hall-record-ico.is-pending { background: #f1f3f8; }
+.hall-record-ico.is-pending i { width: 10px; height: 10px; border-radius: 3px; background: #c6ccd9; display: block; }
+.hall-record-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; color: #3f4455; overflow-wrap: anywhere; line-height: 1.45; }
+.hall-record-row.is-goal .hall-record-title { font-size: 13.5px; color: #2b2f3a; }
+.hall-record-time { flex-shrink: 0; font-size: 12px; color: #7d8496; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hall-record-row.is-goal .hall-record-time { color: #9a5b12; font-weight: 700; }
+.hall-record-time.pending { color: #a8b0bf; }
+
+.hall-entry-btn:focus-visible, .hall-enter-btn:focus-visible, .goal-archive-btn:focus-visible,
+.hall-trophy:focus-visible, .hall-close:focus-visible, .hall-bar-btn:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+/* 挑选展示在统计页的 4 座奖杯 */
+.hall-pick-btn { font-size: 12px; padding: 6px 11px; color: #965812; border-color: rgba(255, 169, 77, 0.4); background: #fffcf6; }
+.hall-pick-btn:hover { background: #fff3dc; border-color: rgba(243, 156, 43, 0.65); color: #9a5b12; }
+.hall-pick-btn.is-active { background: linear-gradient(135deg, #f5a63b, #ef9220); border-color: transparent; color: #fff; box-shadow: 0 4px 12px rgba(243, 156, 43, 0.3); }
+.hall-pick-btn.is-active:hover { color: #fff; background: linear-gradient(135deg, #f09c2e, #e88814); }
+.hall-pick-btn[hidden] { display: none; }
+.hall-pick-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin-bottom: 14px; padding: 10px 14px; border-radius: 12px;
+  background: linear-gradient(120deg, #fffaf0, #fff4e0); border: 1px solid rgba(255, 169, 77, 0.32);
+}
+.hall-pick-bar[hidden] { display: none; }
+.hall-pick-progress { display: flex; align-items: center; gap: 10px; }
+.hall-pick-slots { display: inline-flex; gap: 4px; }
+.hall-pick-slots i { width: 14px; height: 10px; border-radius: 3px; background: #f0e4cf; box-shadow: inset 0 0 0 1px rgba(243, 156, 43, 0.25); transition: background .15s ease; }
+.hall-pick-slots i.on { background: linear-gradient(135deg, #ffb347, #f0921e); box-shadow: none; }
+.hall-pick-count { font-size: 12.5px; font-weight: 700; color: #8f5410; font-variant-numeric: tabular-nums; }
+.hall-pick-reset {
+  padding: 4px 9px; border-radius: 7px; border: none; background: transparent;
+  color: #9a5b12; font-size: 12px; font-weight: 600; font-family: inherit; cursor: pointer; transition: background .15s ease;
+}
+.hall-pick-reset:hover { background: rgba(255, 169, 77, 0.18); }
+.hall-pick-reset:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hall-trophy .hall-pick-badge {
+  position: absolute; top: 10px; right: 10px; width: 24px; height: 24px; border-radius: 8px;
+  display: grid; place-items: center; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums;
+  background: #fff; color: #b0b7c8; border: 1.5px dashed #cfd5e2; box-shadow: 0 2px 6px rgba(27, 30, 44, 0.06);
+  transition: all .15s ease;
+}
+.hall-trophy.is-picked {
+  border-color: rgba(243, 156, 43, 0.72); background: radial-gradient(110% 65% at 50% 0%, rgba(255, 214, 165, 0.4), transparent 68%), #fffdf8;
+  box-shadow: 0 8px 22px rgba(243, 156, 43, 0.16);
+}
+.hall-trophy.is-picked .hall-pick-badge {
+  background: linear-gradient(135deg, #ffb347, #ef8f1c); color: #fff; border: 1.5px solid #fff;
+  box-shadow: 0 3px 8px rgba(239, 143, 28, 0.36);
+}
+
+@container content (max-width: 700px) {
+  .hall-preview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .hall-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .hall-overlay { padding: 12px; }
+  .hall-page { max-height: calc(100vh - 24px); border-radius: 20px; }
+  .hall-page-head { padding: 16px 18px 13px; }
+  .hall-page-head h3 { font-size: 18px; }
+  .hall-page-body { padding: 14px 16px 18px; }
+  .hall-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .hall-grid .hall-niche { width: 78px; height: 78px; border-radius: 20px; }
+  .hall-grid .hall-niche svg { width: 48px; height: 48px; }
+  .hall-ach-card { padding: 18px 14px 16px; }
+  .hall-hero { width: 126px; height: 126px; }
+  .hall-hero-medal { width: 96px; height: 96px; border-radius: 28px; }
+  .hall-hero-medal svg { width: 60px; height: 60px; }
+  .hall-detail-title { font-size: 18px; }
+  .hall-record-row { padding: 8px; gap: 8px; }
+  .hall-record-time { font-size: 11px; }
+}

@@ -1,0 +1,122 @@
+// Mosaic · 数据加载、视图切换与「今日」视图
+import { TYPE_COLOR, TYPE_LABEL, escapeHtml, fmtTime } from '../shared/util.js';
+import { closeCalDayPop, renderCalendar } from './calendar.js';
+import { $, $$, api, dayDiff, emptyState, eventEndDay, eventOnDate, eventStartDay, isDeferredOn, isMultiDayEvent, mosaicTiles, state, todayStr } from './core.js';
+import { renderGoals } from './goals.js';
+import { renderMood } from './mood.js';
+import { reminderQuadBadge, reminderTlBadge } from './reminder-form.js';
+import { renderStats } from './stats.js';
+
+async function loadAll() {
+  const [events, goals, moods, settings, stats] = await Promise.all([
+    api('GET', '/events'),
+    api('GET', '/goals'),
+    api('GET', '/moods?days=60'),
+    api('GET', '/settings'),
+    api('GET', '/stats'),
+  ]);
+  state.events = events;
+  state.goals = goals;
+  state.moods = moods;
+  state.settings = settings;
+  state.stats = stats;
+}
+
+function switchView(name) {
+  if (name !== 'mood') state.extraOpen = false;
+  if (name !== 'calendar') closeCalDayPop();
+  state.currentView = name;
+  $$('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
+  $$('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + name));
+  renderView(name);
+}
+
+function renderView(name) {
+  if (name === 'today') renderToday();
+  else if (name === 'calendar') renderCalendar();
+  else if (name === 'goals') renderGoals();
+  else if (name === 'mood') renderMood();
+  else if (name === 'stats') renderStats();
+}
+
+function renderToday() {
+  const t = todayStr();
+  const d = new Date();
+  $('#today-title').textContent = '今日';
+  $('#today-sub').textContent = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 · 星期${'日一二三四五六'[d.getDay()]}`;
+  $('#sidebar-date').textContent = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+
+  const allToday = state.events.filter((e) => eventOnDate(e, t));
+  const todayEvents = allToday.filter((e) => !isDeferredOn(e, t));
+  const deferredToday = allToday.filter((e) => isDeferredOn(e, t));
+  const active = todayEvents.filter((e) => !e.completed);
+
+  // 四象限（只显示未完成的）
+  const q = { q1: [], q2: [], q3: [], q4: [] };
+  for (const e of active) {
+    const key = e.important && e.urgent ? 'q1' : e.important ? 'q2' : e.urgent ? 'q3' : 'q4';
+    q[key].push(e);
+  }
+  const quadTm = (e) => {
+    if (!isMultiDayEvent(e)) return e.allDay ? '全天' : fmtTime(e.start);
+    const left = Math.max(0, dayDiff(t, eventEndDay(e)));
+    return left > 0 ? `剩${left}天` : '今截止';
+  };
+  for (const key of ['q1', 'q2', 'q3', 'q4']) {
+    $(`#${key}-list`).innerHTML = q[key].length
+      ? q[key].map((e) => `
+        <div class="quad-item ${e.completed ? 'done' : ''}" data-id="${e.id}" data-edit="${e.id}" role="button" tabindex="0" title="点击编辑事件">
+          <span class="chk" data-complete="${e.id}" role="checkbox" aria-checked="${e.completed}" aria-label="标记为已完成：${escapeHtml(e.title)}"></span>
+          <span class="t">${escapeHtml(e.title)}</span>
+          ${reminderQuadBadge(e)}
+          <span class="tm ${isMultiDayEvent(e) ? 'tm-multi' : ''}">${quadTm(e)}</span>
+        </div>`).join('')
+      : `<div class="quad-empty">${mosaicTiles()}<span class="sr-only">暂无待办</span></div>`;
+    $(`#${key}-count`).textContent = q[key].length ? `${q[key].length} 项` : '';
+  }
+  $('#quad-count').textContent = `${active.length} 项待办`;
+
+  // 时间线
+  const sorted = [...todayEvents].sort((a, b) => {
+    const aStartToday = eventStartDay(a) === t ? 1 : 0;
+    const bStartToday = eventStartDay(b) === t ? 1 : 0;
+    if (aStartToday !== bStartToday) return aStartToday - bStartToday; // 今日继续进行的排前面
+    return a.start < b.start ? -1 : a.start > b.start ? 1 : 0;
+  });
+  $('#today-count').textContent = `${sorted.length} 项`;
+  const tlItemsHtml = sorted.map((e) => {
+    const multi = isMultiDayEvent(e);
+    const endDay = eventEndDay(e);
+    const left = Math.max(0, dayDiff(t, endDay));
+    const timeTile = (multi && eventStartDay(e) !== t)
+      ? '<div class="tl-time tl-time-live">进行中</div>'
+      : `<div class="tl-time">${e.allDay ? '全天' : fmtTime(e.start)}</div>`;
+    const endText = endDay === t ? `今天 ${fmtTime(e.end)}` : `${endDay.slice(5)} ${fmtTime(e.end)}`;
+    const metaTime = multi ? `${endText} 截止` : (e.allDay ? '' : '→ ' + fmtTime(e.end));
+    const dday = multi
+      ? `<span class="tl-dday ${left <= 1 ? 'soon' : ''}" title="截止时间：${escapeHtml(String(e.end).replace('T', ' '))}">${left > 0 ? `还有 ${left} 天截止` : '今天截止'}</span>`
+      : '';
+    const deferBtn = (multi && endDay > t)
+      ? `<span class="tl-defer" data-defer="${e.id}" role="button" tabindex="0" title="今日不再显示，明天继续显示" aria-label="延期事件：${escapeHtml(e.title)}">延期</span>`
+      : '';
+    return `
+      <div class="tl-item ${e.completed ? 'done' : ''}" data-edit="${e.id}" role="button" tabindex="0" title="点击编辑事件" style="--ev-color:${TYPE_COLOR[e.type] || '#a8b0bf'}">
+        ${timeTile}
+        <div class="tl-body">
+          <div class="tl-title">${escapeHtml(e.title)}</div>
+          <div class="tl-meta">${dday}${TYPE_LABEL[e.type] || '其他'}${e.location ? ' · ' + escapeHtml(e.location) : ''}${metaTime ? (multi ? ' · ' + escapeHtml(metaTime) : ' ' + escapeHtml(metaTime)) : ''}${reminderTlBadge(e)}</div>
+        </div>
+        <div class="tl-side">
+          ${deferBtn}
+          <span class="tl-done ${e.completed ? 'is-done' : ''}" data-complete="${e.id}" role="checkbox" aria-checked="${e.completed}" aria-label="${e.completed ? '标记为未完成' : '标记为已完成'}：${escapeHtml(e.title)}" title="${e.completed ? '标记为未完成' : '标记为已完成'}">${e.completed ? '✓' : ''}</span>
+        </div>
+      </div>`;
+  }).join('');
+  const deferBar = deferredToday.length
+    ? `<div class="tl-deferred-bar"><span class="tl-def-label">已延期 ${deferredToday.length}</span>${deferredToday.map((d) =>
+        `<button type="button" class="tl-def-chip" data-undefer="${d.id}" title="恢复在今日显示：${escapeHtml(d.title)}">${escapeHtml(d.title)}<span>恢复</span></button>`).join('')}</div>`
+    : '';
+  $('#today-timeline').innerHTML = (tlItemsHtml || emptyState(deferredToday.length ? '今日安排已延期' : '暂无安排')) + deferBar;
+}
+
+export { loadAll, switchView, renderView, renderToday };

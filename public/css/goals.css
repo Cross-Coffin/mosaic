@@ -1,0 +1,121 @@
+/* Mosaic · 目标卡与里程碑 */
+/* ---------- 目标 ---------- */
+.goal-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.goal-card {
+  --goal-tone: var(--accent); --goal-tone-2: #a29bfe; --goal-tone-soft: var(--accent-soft); --pct: 0;
+  position: relative; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 16px 18px 14px; box-shadow: var(--shadow);
+  display: flex; flex-direction: column; min-width: 0;
+}
+.goal-card.short { --goal-tone: #2ecc71; --goal-tone-2: #55efc4; --goal-tone-soft: #e7f8ef; }
+.goal-card.long { --goal-tone: #6c5ce7; --goal-tone-2: #a29bfe; --goal-tone-soft: #eee9ff; }
+/* 里程碑全点亮但未达成：仅细暖金描边提示，不加重底色压迫感 */
+.goal-card.ready { border-color: color-mix(in srgb, #ffa94d 34%, var(--border)); }
+/* 达成目标（g.done）：目标卡整张镀金 */
+.goal-card.complete { --goal-tone: #f39c2b; --goal-tone-2: #ffd6a5; --goal-tone-soft: #fff1df; }
+.goal-card.goal-empty { display: block; padding: 12px 18px; }
+.goal-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: nowrap; }
+.goal-heading { flex: 1; min-width: 0; }
+.goal-topline { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.goal-kicker { display: flex; align-items: center; gap: 6px; margin-bottom: 0; font-size: 9px; font-weight: 700; letter-spacing: 0.16em; line-height: 1; color: color-mix(in srgb, var(--goal-tone) 55%, #9a94b8); flex-shrink: 0; }
+.goal-kicker::before { content: ""; width: 8px; height: 8px; border-radius: 2.5px; background: conic-gradient(var(--goal-tone) 0 25%, var(--goal-tone-2) 0 50%, var(--goal-tone) 0 75%, var(--goal-tone-2) 0); }
+.goal-title { margin-top: 5px; font-size: 16.5px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.goal-badge { font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--goal-tone-soft); color: color-mix(in srgb, var(--goal-tone) 78%, #1f2438); flex-shrink: 0; line-height: 1.5; }
+.goal-badge.short { background: #e6f7ee; color: #1e9e5a; }
+.goal-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.goal-meta { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin-top: 7px; }
+.goal-desc { color: var(--text-sub); font-size: 12.5px; line-height: 1.5; min-width: 0; overflow-wrap: anywhere; }
+.goal-deadline { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-sub); padding: 3px 9px 3px 7px; border-radius: 7px; background: #f6f7fb; border: 1px solid var(--border); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.deadline-tile { width: 9px; height: 9px; border-radius: 3px; background: var(--goal-tone); display: block; }
+.goal-deadline.over { color: #c94b4b; font-weight: 600; background: #fff0ef; border-color: #ffd2ce; }
+.goal-deadline.over .deadline-tile { background: var(--q1); }
+.milestones { display: flex; flex-direction: column; gap: 1px; margin-top: 9px; max-height: 209px; overflow-y: auto; scrollbar-width: thin; }
+.ms { display: flex; align-items: center; gap: 9px; font-size: 13px; padding: 5px 8px; border-radius: 8px; transition: background .15s; flex-shrink: 0; }
+.ms:hover { background: #f6f7fb; }
+.ms .chk { width: 18px; height: 18px; border-radius: 6px; border: 2px solid #d4d9e6; cursor: pointer; flex-shrink: 0; display: grid; place-items: center; background: #fff; transition: background .15s, border-color .15s, box-shadow .15s; }
+.ms .chk:hover { border-color: var(--green); box-shadow: 0 0 0 3px rgba(46, 204, 113, 0.12); }
+.ms .chk:focus-visible { outline: 2px solid var(--goal-tone); outline-offset: 2px; }
+.ms.done .chk { background: var(--green); border-color: var(--green); }
+.ms.done .chk { box-shadow: 0 2px 5px rgba(46, 204, 113, 0.22); }
+.ms.done .chk::after { content: "✓"; color: #fff; font-size: 12px; font-weight: 700; line-height: 1; }
+.ms.done .ms-title { text-decoration: line-through; color: var(--text-sub); }
+.ms-open {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px;
+  margin: 0; padding: 0; border: 0; border-radius: 6px; background: none;
+  font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.ms-open:focus-visible { outline: 2px solid var(--goal-tone); outline-offset: 3px; }
+.ms-open:hover .ms-title { color: color-mix(in srgb, var(--goal-tone) 72%, #2b2f3a); }
+.ms-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ms-due { font-size: 11px; color: var(--text-sub); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* 已完成里程碑旁的小奖杯徽标（马赛克圆角砖 + 金橙底） */
+.ms-trophy {
+  width: 24px; height: 24px; border-radius: 7px; flex-shrink: 0; display: inline-grid; place-items: center;
+  background: linear-gradient(150deg, #fff4e3, #ffe3c2);
+  box-shadow: inset 0 0 0 1px rgba(255, 169, 77, 0.32), 0 1px 3px rgba(243, 156, 43, 0.14);
+  transition: transform .2s;
+}
+.ms-trophy svg { width: 17px; height: 17px; display: block; }
+.ms.done:hover .ms-trophy { transform: translateY(-1px) rotate(-5deg); }
+.ms-empty { padding: 6px 0; text-align: left; font-size: 12px; }
+.ms-add { display: flex; gap: 8px; margin-top: 7px; }
+.milestones + .ms-add { margin-top: 7px; }
+.ms-add .input { margin: 0; border-style: dashed; background: #fafbfe; padding: 5px 10px; font-size: 12.5px; border-radius: 8px; }
+.ms-add .input:focus { border-style: solid; background: #fff; border-color: var(--goal-tone); }
+/* 卡底收口栏：左放里程碑计数 + 奖杯架 + 达成徽章，右放「达成目标」主按钮（填满右下角） */
+.goal-foot {
+  margin-top: 11px; padding-top: 11px; border-top: 1px dashed #e7eaf3;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap;
+}
+.goal-foot-info { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.goal-achieve-btn.btn { margin-left: auto; padding: 7px 16px; font-size: 13px; border-radius: 9px; flex-shrink: 0; font-weight: 600; }
+.goal-card.ready .goal-achieve-btn.btn {
+  background: linear-gradient(135deg, #f5a63b, #ef9220);
+  box-shadow: 0 6px 14px rgba(243, 156, 43, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+.goal-card.ready .goal-achieve-btn.btn:hover { background: linear-gradient(135deg, #e89526, #de8414); }
+.goal-final-done {
+  margin-left: auto;
+  display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px;
+  font-size: 12px; font-weight: 700; color: #9a5b12; background: linear-gradient(120deg, #fff6e6, #ffe4ba);
+  box-shadow: inset 0 0 0 1px rgba(255, 169, 77, 0.35); white-space: nowrap;
+}
+.goal-card.complete .goal-ring { box-shadow: 0 4px 12px rgba(255, 169, 77, 0.26); }
+.goal-ring {
+  --ring-size: 84px; --ring-inset: 9px; width: var(--ring-size); height: var(--ring-size); flex: 0 0 var(--ring-size);
+  border-radius: 50%; position: relative; display: grid; place-items: center;
+  background: conic-gradient(var(--goal-tone) calc(var(--pct) * 1%), #e9ecf5 0);
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--goal-tone) 12%, transparent);
+}
+.goal-ring::before {
+  content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: repeating-conic-gradient(from -1.5deg, #fff 0deg 3deg, transparent 3deg 30deg);
+}
+.goal-ring::after {
+  content: ""; position: absolute; inset: var(--ring-inset); border-radius: 50%;
+  background: #fff; box-shadow: inset 0 0 0 1px #eff1f7;
+}
+.goal-ring-inner { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.goal-pct { font-size: 22px; font-weight: 800; color: var(--goal-tone); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.goal-pct small { font-size: 11px; font-weight: 700; margin-left: 1px; letter-spacing: 0; }
+.goal-aside-count { font-size: 12px; color: #5c6274; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.goal-aside-count b { color: var(--goal-tone); font-weight: 800; }
+.goal-trophies { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px; }
+.goal-trophy {
+  width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center;
+  background: linear-gradient(150deg, #fff5e6, #ffe6c7);
+  box-shadow: inset 0 0 0 1px rgba(255, 169, 77, 0.3), 0 2px 4px rgba(243, 156, 43, 0.12);
+}
+.goal-trophy svg { width: 17px; height: 17px; display: block; }
+.goal-trophy-more { font-size: 11px; font-weight: 700; color: #b07a2a; margin-left: 1px; }
+.goal-complete-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 10px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.02em; color: #9a5b12; white-space: nowrap;
+  background: linear-gradient(120deg, #fff6e6, #ffe1b3);
+  box-shadow: inset 0 0 0 1px rgba(255, 169, 77, 0.48), 0 2px 6px rgba(243, 156, 43, 0.16);
+}
+.goal-complete-pill svg { width: 18px; height: 18px; display: block; }
+.icon-btn { background: none; border: none; cursor: pointer; color: var(--text-sub); font-size: 14px; width: 28px; height: 28px; display: inline-grid; place-items: center; padding: 0; border-radius: 8px; flex-shrink: 0; transition: background .15s, color .15s; }
+.icon-btn:hover { background: #f0f1f6; color: var(--text); }
+.icon-btn.danger:hover { color: #d63031; background: #ffeaea; }
+.icon-btn .icon-btn-svg { width: 16px; height: 16px; display: block; }

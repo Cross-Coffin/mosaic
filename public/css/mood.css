@@ -1,0 +1,81 @@
+/* Mosaic · 情绪打卡与「其他」托盘 */
+/* ---------- 情绪 ---------- */
+.mood-checkin { margin-bottom: 20px; }
+.mood-buttons { display: flex; gap: 9px; margin: 2px 0 14px; flex-wrap: wrap; }
+.mood-btn {
+  --mood: #a8b0bf;
+  position: relative; display: flex; align-items: center; gap: 9px; padding: 6px 14px 6px 7px;
+  border: 1px solid var(--border); border-radius: 13px; background: #fff; cursor: pointer;
+  font-size: 13px; font-weight: 600; color: #3f4455; box-shadow: 0 1px 2px rgba(40, 50, 90, 0.03);
+  transition: border-color .15s, background .15s, box-shadow .15s, transform .15s;
+}
+.mood-btn .emo { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 21px; background: color-mix(in srgb, var(--mood) 13%, #fff); flex-shrink: 0; transition: background .15s; }
+.mood-btn .mood-label { white-space: nowrap; }
+.mood-btn:hover { border-color: color-mix(in srgb, var(--mood) 50%, #fff); background: color-mix(in srgb, var(--mood) 5%, #fff); transform: translateY(-2px); box-shadow: 0 6px 14px color-mix(in srgb, var(--mood) 14%, transparent); }
+.mood-btn.sel { border-color: var(--mood); background: color-mix(in srgb, var(--mood) 8%, #fff); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mood) 14%, transparent), 0 6px 14px rgba(40, 50, 90, 0.07); }
+.mood-btn.sel .emo { background: var(--mood); }
+.mood-btn.sel::after { content: "✓"; position: absolute; top: -7px; right: -5px; width: 18px; height: 18px; border-radius: 6px; background: var(--mood); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; box-shadow: 0 2px 6px color-mix(in srgb, var(--mood) 35%, transparent); }
+.mood-btn.sel:hover { transform: none; }
+/* 「其他」入口：带一个小箭头，展开时翻转；选中额外表情后整颗胶囊换成该表情的配色 */
+.mood-btn.mood-other { --mood: #a8b0bf; }
+.mood-other .mood-caret { font-size: 9px; line-height: 1; color: #9a94b8; margin-left: -3px; transition: transform .15s; }
+.mood-other.open .mood-caret { transform: rotate(180deg); }
+.mood-other.open { border-color: color-mix(in srgb, var(--mood) 50%, #fff); background: color-mix(in srgb, var(--mood) 5%, #fff); }
+.mood-other.open .emo { background: color-mix(in srgb, var(--mood) 22%, #fff); }
+
+/* 「其他」托盘：收起时完全不占位，点开后像一块浅色便签板 */
+.mood-extras {
+  margin: -4px 0 14px; padding: 11px 12px 12px; border: 1px solid var(--border); border-radius: 14px;
+  background:
+    radial-gradient(80% 120% at 0% 0%, rgba(255, 169, 77, 0.09), transparent 60%),
+    linear-gradient(180deg, #fbfcff, #f5f7fc);
+  animation: extrasIn .18s ease;
+}
+.mood-extras[hidden] { display: none; }
+@keyframes extrasIn { from { opacity: 0; transform: translateY(-5px); } }
+.mood-extras-head { display: flex; align-items: baseline; gap: 8px; margin: 0 2px 9px; }
+.mood-extras-title { font-size: 12px; font-weight: 700; color: #4a4f62; }
+.mood-extras-title::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2.5px; margin-right: 6px; background: conic-gradient(#ffa94d 0 25%, #ff6b6b 0 50%, #6c5ce7 0 75%, #2ecc71 0); }
+.mood-extras-hint { font-size: 11px; color: var(--text-sub); }
+.mood-extras-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.mood-btn.extra-btn { padding: 5px 12px 5px 6px; border-radius: 11px; font-size: 12.5px; gap: 7px; }
+.mood-btn.extra-btn .emo { width: 28px; height: 28px; border-radius: 8px; font-size: 18px; }
+.mood-compose { display: flex; align-items: flex-start; gap: 10px; }
+.mood-compose textarea.input { flex: 1; min-width: 0; margin: 0; padding: 10px 13px; resize: vertical; min-height: 46px; line-height: 1.5; }
+.mood-compose .btn { flex-shrink: 0; padding: 12px 24px; }
+
+.mood-trend-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 8px; }
+.mood-trend-grid > .empty-state { grid-column: 1 / -1; }
+.mood-day {
+  display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 9px 5px 7px; text-align: center;
+  border-radius: 11px; border: 1px solid var(--border); background: #fff;
+  transition: border-color .15s, box-shadow .15s;
+}
+.mood-day:hover { border-color: color-mix(in srgb, var(--view-accent) 32%, #fff); box-shadow: 0 6px 14px rgba(40, 50, 90, 0.06); }
+.mood-day .emos { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; min-height: 30px; }
+.mood-day .dt { font-size: 10px; color: var(--text-sub); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+.trend-emo {
+  --mood: #a8b0bf;
+  width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-size: 18px; line-height: 1;
+  background: color-mix(in srgb, var(--mood) 13%, #fff); border: 1px solid color-mix(in srgb, var(--mood) 22%, #fff);
+  cursor: pointer; padding: 0; transition: transform .15s, border-color .15s, box-shadow .15s;
+}
+.trend-emo:hover { transform: translateY(-2px) scale(1.08); border-color: color-mix(in srgb, var(--mood) 55%, #fff); box-shadow: 0 4px 10px color-mix(in srgb, var(--mood) 18%, transparent); }
+.trend-more { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #9a94b8; background: #f0f2f8; border: 1px solid #e2e4ec; padding: 0; cursor: pointer; transition: color .15s, border-color .15s, background .15s, transform .15s; }
+.trend-more:hover { color: var(--view-accent); border-color: color-mix(in srgb, var(--view-accent) 40%, #fff); background: var(--view-accent-soft); transform: translateY(-1px); }
+.mood-day.expanded { grid-column: 1 / -1; }
+.mood-day.expanded .emos { display: none; }
+.mood-day .emos-full { display: none; }
+.mood-day.expanded .emos-full { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+.ftile {
+  --mood: #a8b0bf;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 10px 7px;
+  border: 1px solid color-mix(in srgb, var(--mood) 22%, #fff); border-radius: 12px;
+  background: color-mix(in srgb, var(--mood) 9%, #fff); cursor: pointer;
+  transition: transform .15s, border-color .15s, box-shadow .15s;
+}
+.ftile:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--mood) 55%, #fff); box-shadow: 0 6px 14px color-mix(in srgb, var(--mood) 18%, transparent); }
+.ftile .femo { font-size: 26px; line-height: 1; }
+.ftile .ftime { font-size: 10px; color: #8a94a8; font-variant-numeric: tabular-nums; }
+.mood-day-collapse { margin-left: auto; padding: 6px 14px; border: 1px solid var(--border); border-radius: 9px; background: #fff; color: var(--text-sub); font-size: 12px; font-weight: 600; cursor: pointer; transition: color .15s, border-color .15s, background .15s; }
+.mood-day-collapse:hover { color: var(--view-accent); border-color: color-mix(in srgb, var(--view-accent) 40%, #fff); background: var(--view-accent-soft); }

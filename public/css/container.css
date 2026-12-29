@@ -1,0 +1,33 @@
+/* Mosaic · 主内容区容器查询 */
+/* 主内容区容器查询：侧栏拖宽时内容也能自己收拢 */
+@container content (max-width: 840px) {
+  .view-head { flex-wrap: wrap; }
+  .view-swatches { display: none; }
+  .today-grid, .stat-panels { grid-template-columns: 1fr; }
+  .stat-cards { grid-template-columns: repeat(2, 1fr); }
+}
+@container content (max-width: 900px) {
+  .goal-list { grid-template-columns: 1fr; }
+  .goal-card { max-width: 680px; }
+}
+@container content (max-width: 700px) {
+  .cal-head, .cal-week-cells { gap: 4px; }
+  .cal-weeks { gap: 4px; }
+  .cal-cell { min-height: max(84px, calc(40px + var(--cal-rows, 2) * 22px)); padding: 5px; border-radius: 10px; }
+  .cal-cell .dn { width: 20px; height: 20px; border-radius: 6px; font-size: 11px; }
+  .cal-week-bars { column-gap: 4px; top: 30px; }
+  .cal-bar { font-size: 10px; padding: 0 4px 0 10px; }
+  .cal-bar::before { left: 3px; width: 3px; height: 9px; }
+  .cal-bar.cont-l { margin-left: -2px; padding-left: 5px; }
+  .cal-bar.cont-r { margin-right: -2px; }
+  .cal-head .dow { font-size: 10px; }
+  .bar-name { width: 84px; }
+  .mood-compose { flex-wrap: wrap; }
+  .mood-compose .btn { width: 100%; }
+}
+@container content (max-width: 520px) {
+  .stat-cards { grid-template-columns: 1fr; }
+  .quadrant { grid-template-columns: 1fr; }
+  .bar-name { width: 82px; font-size: 12px; }
+  .panel-en { display: none; }
+}

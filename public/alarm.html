@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mosaic 闹钟提醒</title>
+  <link rel="icon" type="image/png" href="/brand/mosaic-icon.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="popup-stage">
+<div class="alarm-card" id="alarm-card" role="dialog" aria-modal="false" aria-labelledby="alarm-title" aria-describedby="alarm-meta">
+      <span class="alarm-topline" aria-hidden="true"></span>
+      <div class="alarm-head">
+        <div class="alarm-kicker">
+          <span class="alarm-kicker-dot" aria-hidden="true"></span>
+          <span id="alarm-eyebrow">时光补给 · TIME CHECKPOINT</span>
+        </div>
+        <div class="alarm-head-actions">
+          <button type="button" class="alarm-sound-btn" id="alarm-sound-btn" aria-pressed="true" title="开关提醒轻响">
+            <span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i></span><span id="alarm-sound-label">轻响开</span>
+          </button>
+          <button type="button" class="alarm-close" id="alarm-close" aria-label="停止提醒并关闭" title="停止提醒并关闭（Esc）">×</button>
+        </div>
+      </div>
+
+      <div class="alarm-stage" aria-hidden="true">
+        <div class="alarm-quest-top">
+          <span class="quest-chip">PIXEL TIME</span>
+          <span class="quest-hearts"><i class="px-heart"></i><i class="px-heart"></i><i class="px-heart"></i></span>
+        </div>
+        <div class="alarm-hero-row">
+          <div class="alarm-side-decor left">
+            <span class="px-note px-note-1"></span>
+            <span class="px-spark px-spark-1"></span>
+          </div>
+          <div class="alarm-clock-box">
+            <span class="alarm-wave wave-l"></span>
+            <svg class="alarm-clock-svg" viewBox="0 0 64 64"><use href="#ico-clock-pixel"/></svg>
+            <span class="alarm-wave wave-r"></span>
+          </div>
+          <div class="alarm-side-decor right">
+            <span class="px-spark px-spark-2"></span>
+            <span class="px-note px-note-2"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="alarm-body">
+        <div class="alarm-tags">
+          <span class="alarm-pill" id="alarm-lead-pill">提前 10 分钟</span>
+          <span class="alarm-queue-pill" id="alarm-queue-pill" hidden></span>
+        </div>
+        <h3 class="alarm-title" id="alarm-title"></h3>
+        <div class="alarm-meta" id="alarm-meta"></div>
+
+        <div class="alarm-quest" id="alarm-quest">
+          <div class="alarm-quest-text">
+            <span class="alarm-quest-label">今日点亮</span>
+            <span class="alarm-quest-val" id="alarm-quest-text"></span>
+          </div>
+          <div class="alarm-quest-bricks" id="alarm-quest-bricks" aria-hidden="true"></div>
+        </div>
+
+        <div class="alarm-snooze-box" id="alarm-snooze-box">
+          <div class="alarm-snooze-head">
+            <label for="alarm-snooze-min">多少分钟后提醒我</label>
+          </div>
+          <div class="alarm-snooze-presets" id="alarm-snooze-presets" role="group" aria-label="稍后提醒快捷分钟数">
+            <button type="button" class="snooze-chip" data-min="5" aria-pressed="false">5 分钟</button>
+            <button type="button" class="snooze-chip active" data-min="10" aria-pressed="true">10 分钟</button>
+            <button type="button" class="snooze-chip" data-min="15" aria-pressed="false">15 分钟</button>
+            <button type="button" class="snooze-chip" data-min="30" aria-pressed="false">30 分钟</button>
+            <button type="button" class="snooze-chip" data-min="60" aria-pressed="false">1 小时</button>
+            <button type="button" class="snooze-chip" data-min="120" aria-pressed="false">2 小时</button>
+          </div>
+          <div class="alarm-snooze-row">
+            <div class="snooze-stepper">
+              <button type="button" class="snooze-step" id="alarm-snooze-dec" aria-label="减少 5 分钟">−</button>
+              <input class="input snooze-input" id="alarm-snooze-min" type="number" min="1" max="1440" step="1" value="10" inputmode="numeric" aria-label="多少分钟后提醒我（1 到 1440 分钟）" aria-describedby="alarm-snooze-hint">
+              <button type="button" class="snooze-step" id="alarm-snooze-inc" aria-label="增加 5 分钟">+</button>
+              <span class="snooze-unit">分钟</span>
+            </div>
+            <span class="alarm-snooze-hint" id="alarm-snooze-hint" aria-live="polite" hidden></span>
+          </div>
+        </div>
+
+        <div class="alarm-actions">
+          <button type="button" class="btn alarm-stop-btn" id="alarm-stop-btn">停止</button>
+          <button type="button" class="btn primary alarm-snooze-btn" id="alarm-snooze-btn">10 分钟后提醒我</button>
+        </div>
+        <div class="alarm-sub-actions">
+          <button type="button" class="alarm-done-link" id="alarm-done-btn">
+            <span class="done-mini-brick" aria-hidden="true"></span><span>点亮这块拼图</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/js/alarm-page.js"></script>
+</body>
+</html>

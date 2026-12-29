@@ -1,0 +1,21 @@
+# 依赖
+node_modules/
+
+# 打包产物（体积大、可重建）
+release/
+
+# 运行时数据：events/goals/moods/settings、自动备份、Electron user-data
+data/
+
+# 密钥与签名私钥（公钥 .cer 可入库）
+*.pfx
+*.key
+*.pem
+.env
+.env.*
+
+# 杂项
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
