@@ -125,10 +125,11 @@ function deleteEvent() {
   openDeleteConfirmModal('event', { id, returnEl: $('#btn-delete-event') });
 }
 
-function addMsBuilderRow(value = '', focus = false) {
+function addMsBuilderRow(value = '', focus = false, msId = '') {
   const list = $('#goal-ms-list');
   const row = document.createElement('div');
   row.className = 'ms-builder-row';
+  row.dataset.msId = msId || '';
   row.innerHTML = `<span class="ms-idx" aria-hidden="true"></span>`
     + `<input class="input" type="text" value="${escapeHtml(value)}">`
     + `<button type="button" class="ms-del" title="删除" aria-label="删除">×</button>`;
@@ -148,13 +149,24 @@ function refreshMsBuilderLabels() {
   });
 }
 
-function renderMsBuilder(titles = []) {
+function renderMsBuilder(items = []) {
   $('#goal-ms-list').innerHTML = '';
-  (titles.length ? titles : ['']).forEach((t) => addMsBuilderRow(t));
+  const rows = items.length ? items : [{ id: '', title: '' }];
+  rows.forEach((it) => {
+    if (it && typeof it === 'object') addMsBuilderRow(it.title || '', false, it.id || '');
+    else addMsBuilderRow(String(it), false, '');
+  });
 }
 
 function getMsBuilderValues() {
   return Array.from($('#goal-ms-list').querySelectorAll('input')).map((el) => el.value.trim()).filter(Boolean);
+}
+
+function getMsBuilderItems() {
+  return Array.from($('#goal-ms-list').querySelectorAll('.ms-builder-row')).map((row) => ({
+    id: row.dataset.msId || null,
+    title: row.querySelector('input').value.trim(),
+  })).filter((it) => it.title);
 }
 
 function openGoalModal(goalId) {
@@ -169,7 +181,7 @@ function openGoalModal(goalId) {
   $('#goal-deadline').value = g ? (g.deadline || '') : '';
   $('#goal-type').value = g ? g.type : 'long';
   syncMosaicSelect('goal-type');
-  renderMsBuilder(g ? g.milestones.map((m) => m.title) : []);
+  renderMsBuilder(g ? g.milestones.map((m) => ({ id: m.id, title: m.title })) : []);
   $('#goal-modal').hidden = false;
   $('#goal-title').focus();
 }
@@ -177,18 +189,28 @@ function openGoalModal(goalId) {
 async function saveGoal() {
   const title = $('#goal-title').value.trim();
   if (!title) { toast('请填写目标标题'); return; }
-  const milestones = getMsBuilderValues();
+  const items = getMsBuilderItems();
+  const milestones = items.map((it) => it.title);
   try {
     if (state.editingGoalId) {
-      const g = state.goals.find((x) => x.id === state.editingGoalId);
-      await api('PUT', '/goals/' + state.editingGoalId, {
+      const gid = state.editingGoalId;
+      const g = state.goals.find((x) => x.id === gid);
+      const existing = (g && g.milestones) || [];
+      await api('PUT', '/goals/' + gid, {
         title, description: $('#goal-description').value, deadline: $('#goal-deadline').value,
         type: $('#goal-type').value,
       });
-      // 里程碑：对比差异，简单方案是删除全部重加（保留 done 状态会丢失，这里改为仅追加新增）
-      const existing = g.milestones.map((m) => m.title);
-      for (const ms of milestones) {
-        if (!existing.includes(ms)) await api('POST', `/goals/${state.editingGoalId}/milestones`, { title: ms });
+      // 里程碑按 id 对比：改名的 PUT（后端部分更新会保留 done / due）、新增的 POST、删掉的 DELETE
+      const keep = new Set(items.filter((it) => it.id).map((it) => it.id));
+      for (const it of items) {
+        if (!it.id) { await api('POST', `/goals/${gid}/milestones`, { title: it.title }); continue; }
+        const prev = existing.find((m) => m.id === it.id);
+        if (prev && prev.title !== it.title) {
+          await api('PUT', `/goals/${gid}/milestones/${it.id}`, { title: it.title });
+        }
+      }
+      for (const m of existing) {
+        if (!keep.has(m.id)) await api('DELETE', `/goals/${gid}/milestones/${m.id}`);
       }
       toast('已更新');
     } else {
@@ -199,9 +221,12 @@ async function saveGoal() {
       });
       toast('已创建');
     }
-    closeModal('goal-modal');
     await refresh();
-  } catch (e) { toast(e.message); }
+    closeModal('goal-modal');
+  } catch (e) {
+    toast(e.message);
+    try { await refresh(); } catch (_) { /* 保留弹窗，下次保存按最新数据对比 */ }
+  }
 }
 
 function openMilestoneModal(goalId, milestoneId) {
@@ -251,4 +276,4 @@ async function deleteMilestone() {
   openDeleteConfirmModal('milestone', { goalId: editing.goalId, id: editing.milestoneId, returnEl: $('#btn-delete-milestone') });
 }
 
-export { pendingDelete, deleteConfirmBusy, openDeleteConfirmModal, closeDeleteConfirmModal, confirmPendingDelete, deleteEvent, addMsBuilderRow, refreshMsBuilderLabels, renderMsBuilder, getMsBuilderValues, openGoalModal, saveGoal, openMilestoneModal, saveMilestone, deleteMilestone };
+export { pendingDelete, deleteConfirmBusy, openDeleteConfirmModal, closeDeleteConfirmModal, confirmPendingDelete, deleteEvent, addMsBuilderRow, refreshMsBuilderLabels, renderMsBuilder, getMsBuilderValues, getMsBuilderItems, openGoalModal, saveGoal, openMilestoneModal, saveMilestone, deleteMilestone };
