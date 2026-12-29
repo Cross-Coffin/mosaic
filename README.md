@@ -10,7 +10,7 @@
 
 打包后生成**绿色免安装目录**（`release/win-unpacked/`）。把整个文件夹复制到普通目录（例如 `D:\win-unpacked`）后，直接双击 **`Mosaic.exe`** 即可运行，独立窗口、无浏览器痕迹。数据存在 `Mosaic.exe` 同级的 `data/` 目录，整个文件夹拷走即迁移。
 
-> ⚠️ **启动兜底**：Electron 在 DSH 的低完整性子进程里运行会崩溃（Chromium 沙箱 / V8 初始化失败），所以不要从 DSH 终端直接启动 exe；在工作区里直接双击也可能闪退。随包的 `启动Mosaic.bat` 已内置 `--no-sandbox`，作为备用启动方式（应用代码本身不再关闭沙箱）。复制到普通目录后从资源管理器双击 `Mosaic.exe` 即可。
+> ⚠️ **启动兜底**：Electron 在 DSH 的低完整性子进程里运行会崩溃（Chromium 沙箱 / V8 初始化失败），所以不要从 DSH 终端直接启动 exe。Windows 11 Build 26300 上 Chromium 沙箱会让渲染进程启动即崩溃（表现为空白窗口），应用会仅对该构建号自动追加 `--no-sandbox`；其它构建保持沙箱，若渲染进程首次加载前崩溃会自动带 `--no-sandbox` 重启一次。随包的 `启动Mosaic.bat` 也内置了 `--no-sandbox`，作为备用启动方式。复制到普通目录后从资源管理器双击 `Mosaic.exe` 即可。
 
 打包（需先 `npm install`，并在普通 Windows 终端中运行；DSH 低完整性子进程禁止嵌套 spawn，会报 EPERM）：
 

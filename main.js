@@ -4,12 +4,19 @@
 
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const { app, BrowserWindow, Tray, Menu, nativeImage, screen, shell, ipcMain, dialog } = require('electron');
 
-// 部分 Windows 11 环境（如本机 Build 26300）Chromium 沙箱初始化会崩溃（STATUS_BREAKPOINT）。
-// 不在应用代码里全局关闭 Chromium 沙箱：需要兜底时由启动脚本 / 开发命令行显式传 --no-sandbox
-// （见随包备用启动脚本「启动Mosaic.bat」、README 的开发调试命令）。主进程沙箱初始化早于 main.js 执行，
-// 在这里 appendSwitch 本来也来不及生效，却会让所有通过普通方式启动的实例都失去沙箱。
+// 部分 Windows 11 环境（本机实测 Build 26300）Chromium 沙箱会让渲染进程启动即崩溃（STATUS_BREAKPOINT），
+// 窗口一片空白。渲染进程是在 main.js 执行之后才派生的，会继承这里追加的开关，所以必须在建窗前加。
+// 只对已知有问题的构建号关闭沙箱；其它环境保持沙箱，万一渲染进程在首次加载前崩溃，再自动带 --no-sandbox 重启。
+const WIN_BUILD = process.platform === 'win32' ? Number(os.release().split('.')[2] || 0) : 0;
+const FORCE_SANDBOX = process.env.MOSAIC_FORCE_SANDBOX === '1'; // 仅用于验证回退路径
+const SANDBOX_BROKEN_BUILD = !FORCE_SANDBOX && WIN_BUILD === 26300;
+const NO_SANDBOX_ARG = process.argv.some((a) => a === '--no-sandbox' || a.startsWith('--no-sandbox='));
+const SANDBOX_DISABLED = SANDBOX_BROKEN_BUILD || NO_SANDBOX_ARG;
+if (SANDBOX_BROKEN_BUILD) app.commandLine.appendSwitch('no-sandbox');
+
 // 悬浮窗 showInactive() 不抢焦点时也能正常播放轻响
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
@@ -48,7 +55,10 @@ let mainWindow = null;
 let alarmWindow = null;
 let tray = null;
 let isQuitting = false;
+let mainWinLoaded = false;
 let alarmWinLoaded = false;
+let sandboxFallbackTried = false;
+let crashDialogShown = false;
 let reminderPollTimer = null;
 let reminderPolling = false;
 let latestPayload = { active: [], todayQuest: null };
@@ -107,6 +117,26 @@ function appIconPath() {
   return fs.existsSync(ico) ? ico : png;
 }
 
+// 渲染进程在首次加载完成前崩溃：如果当前没有关闭沙箱，就带 --no-sandbox 自动重启一次（只重试一次，避免死循环）。
+function maybeFallbackToNoSandbox(loaded, details) {
+  if (isQuitting || loaded) return;
+  const reason = details && details.reason;
+  if (reason !== 'crashed' && reason !== 'launch-failed') return;
+  if (!SANDBOX_DISABLED && !sandboxFallbackTried) {
+    sandboxFallbackTried = true;
+    console.warn('[mosaic] 渲染进程在页面加载前崩溃，自动以 --no-sandbox 重启。');
+    const args = process.argv.slice(1).filter((a) => a !== '--no-sandbox');
+    args.push('--no-sandbox');
+    app.relaunch({ args });
+    quitApp();
+    return;
+  }
+  if (!crashDialogShown) {
+    crashDialogShown = true;
+    dialog.showErrorBox('Mosaic · 页面加载失败', `渲染进程未能启动（${reason}）。\n可尝试用随包的「启动Mosaic.bat」启动。`);
+  }
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1320,
@@ -129,6 +159,12 @@ function createWindow() {
 
   mainWindow.once('ready-to-show', () => {
     if (!isQuitting && mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
+  });
+  mainWinLoaded = false;
+  mainWindow.webContents.on('did-finish-load', () => { mainWinLoaded = true; });
+  mainWindow.webContents.on('render-process-gone', (_e, details) => {
+    console.error('[mosaic] 主窗口渲染进程退出:', details && details.reason);
+    maybeFallbackToNoSandbox(mainWinLoaded, details);
   });
   mainWindow.loadURL(APP_URL);
 
@@ -246,12 +282,16 @@ function createAlarmWindow() {
     syncAlarmWindowVisibility(true);
   });
   win.webContents.on('render-process-gone', (_e, details) => {
+    const loaded = alarmWinLoaded;
     if (!win.isDestroyed()) win.destroy();
     if (alarmWindow === win) {
       alarmWindow = null;
       alarmWinLoaded = false;
     }
-    if (!isQuitting) console.error('[mosaic] 闹钟悬浮窗渲染进程退出:', details && details.reason);
+    if (!isQuitting) {
+      console.error('[mosaic] 闹钟悬浮窗渲染进程退出:', details && details.reason);
+      maybeFallbackToNoSandbox(loaded, details);
+    }
   });
 
   win.loadURL(`${APP_URL}/alarm.html`);
