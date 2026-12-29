@@ -216,6 +216,7 @@ function collectReminders(nowMs = Date.now()) {
   const todayKey = todayStr();
   let todayTotal = 0, todayDone = 0;
   for (const ev of store.events) {
+    if (ev.achievementKind) continue; // 成就事件只在日历与拼图里出现，不计入今日进度
     if (eventOnDate(ev, todayKey) && !isDeferredOnDate(ev, todayKey)) {
       todayTotal += 1;
       if (ev.completed) todayDone += 1;

@@ -9,6 +9,7 @@ const {
 } = require('../reminders');
 const { sendJson, readBody } = require('../http');
 const { moveToTrash } = require('./trash');
+const { ACHIEVEMENT_ERROR, isAchievement } = require('../achievements');
 
 // 区间重叠判断：[s1,e1) 与 [s2,e2) 重叠 <=> s1<e2 && s2<e1
 function overlap(s1, e1, s2, e2) {
@@ -76,6 +77,7 @@ module.exports = async function handleEvents({ method, id, sub, subId, url, req,
   if (id && method === 'PUT' && !sub) {
     const idx = store.events.findIndex((e) => e.id === id);
     if (idx < 0) return sendJson(res, 404, { error: '事件不存在' });
+    if (isAchievement(store.events[idx])) return sendJson(res, 400, { error: ACHIEVEMENT_ERROR });
     const b = await readBody(req);
     const problem = validateEventBody(b);
     if (problem) return sendJson(res, 400, { error: problem });
@@ -122,6 +124,7 @@ module.exports = async function handleEvents({ method, id, sub, subId, url, req,
   if (id && sub === 'reminder' && method === 'POST') {
     const ev = store.events.find((e) => e.id === id);
     if (!ev) return sendJson(res, 404, { error: '事件不存在' });
+    if (isAchievement(ev)) return sendJson(res, 400, { error: ACHIEVEMENT_ERROR });
     const b = await readBody(req).catch(() => ({}));
     const trkKey = (b.track === 'start' || b.track === 'due') && ev.reminderTracks ? b.track : null;
     if (trkKey) {
@@ -174,6 +177,7 @@ module.exports = async function handleEvents({ method, id, sub, subId, url, req,
   if (id && sub === 'defer' && method === 'POST') {
     const ev = store.events.find((e) => e.id === id);
     if (!ev) return sendJson(res, 404, { error: '事件不存在' });
+    if (isAchievement(ev)) return sendJson(res, 400, { error: ACHIEVEMENT_ERROR });
     const b = await readBody(req).catch(() => ({}));
     const ds = /^\d{4}-\d{2}-\d{2}$/.test(String(b.date || '')) ? String(b.date) : todayStr();
     const set = new Set(Array.isArray(ev.deferredDates) ? ev.deferredDates : []);
@@ -187,6 +191,7 @@ module.exports = async function handleEvents({ method, id, sub, subId, url, req,
   if (id && method === 'DELETE' && !sub) {
     const idx = store.events.findIndex((e) => e.id === id);
     if (idx < 0) return sendJson(res, 404, { error: '事件不存在' });
+    if (isAchievement(store.events[idx])) return sendJson(res, 400, { error: ACHIEVEMENT_ERROR });
     const item = moveToTrash('event', store.events[idx]);
     store.events.splice(idx, 1);
     persist('events');
@@ -197,8 +202,11 @@ module.exports = async function handleEvents({ method, id, sub, subId, url, req,
   if (id && sub === 'complete' && method === 'PATCH') {
     const idx = store.events.findIndex((e) => e.id === id);
     if (idx < 0) return sendJson(res, 404, { error: '事件不存在' });
+    if (isAchievement(store.events[idx])) return sendJson(res, 400, { error: ACHIEVEMENT_ERROR });
     const b = await readBody(req).catch(() => ({}));
     store.events[idx].completed = !!b.completed;
+    if (store.events[idx].completed) store.events[idx].completedAt = now();
+    else delete store.events[idx].completedAt;
     if (store.events[idx].completed && (store.events[idx].reminderStatus === 'scheduled' || store.events[idx].reminderStatus === 'ringing')) {
       store.events[idx].reminderStatus = 'stopped';
       store.events[idx].reminderNextAt = null;

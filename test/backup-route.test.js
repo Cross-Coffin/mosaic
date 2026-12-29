@@ -1,4 +1,4 @@
-﻿// 备份路由单元测试：验证「损坏隔离 → 导出 → 导入恢复 → 解锁」这条恢复通道
+// 备份路由单元测试：验证「损坏隔离 → 导出 → 导入恢复 → 解锁」这条恢复通道
 'use strict';
 
 const test = require('node:test');
@@ -39,7 +39,7 @@ test('GET /api/backup 导出当前数据，并带 warnings 说明隔离状态', 
   const r = await call('GET');
   assert.equal(r.status, 200);
   assert.equal(r.body.format, 'mosaic-backup');
-  assert.equal(r.body.schemaVersion, 2);
+  assert.equal(r.body.schemaVersion, 3);
   assert.equal(r.body.warnings.length, 1);
   assert.match(r.body.warnings[0], /events\.json/);
   assert.deepEqual(r.body.data.events, []);

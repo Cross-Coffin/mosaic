@@ -9,6 +9,7 @@ import { addMsBuilderRow, closeDeleteConfirmModal, confirmPendingDelete, deleteE
 import { closeGoalAchieveModal, confirmGoalAchieve, openGoalAchieveModal } from './goals.js';
 import { archiveGoal, closeHallModal, hallFocusables, hallState, openHallModal, resetHallPickDefault, restoreGoalFromHall, setHallPicking, showHallListView, toggleHallPick } from './hall.js';
 import { closeMoodDetail, extraMood, openMoodDetail, renderMoodPicker } from './mood.js';
+import { initMosaic } from './mosaic.js';
 import { closeMosaicSelects } from './select.js';
 import { applyPersistedUi, chooseImportFile, closeSettingsModal, confirmImportData, exportAllData, onImportFileChosen, onVolumeInput, openSettingsModal, resetImportConfirm } from './settings.js';
 import { applySavedSidebarWidth } from './sidebar.js';
@@ -348,7 +349,8 @@ function bind() {
     if (calCell && state.currentView === 'calendar') {
       const has = state.events.filter((x) => eventOnDate(x, calCell.dataset.date));
       if (has.length === 0) openEventModal(calCell.dataset.date);
-      else if (has.length === 1) openEventModal(null, has[0].id);
+      else if (has.length === 1 && !has[0].achievementKind) openEventModal(null, has[0].id);
+      // 成就条只读：当天只有成就时不打开编辑，改为日期详情浮层
       else openCalDayPop(calCell.dataset.date, calCell);
       return;
     }
@@ -403,6 +405,9 @@ function bind() {
       await refresh();
     }
   });
+
+  // 统计页拼图：周期切换、翻页、导出（只绑定一次）
+  initMosaic();
 }
 
 // ---------- 启动 ----------

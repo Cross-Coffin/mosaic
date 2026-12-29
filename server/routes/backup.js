@@ -9,6 +9,7 @@ const {
   clearDataLocks, getDataHealth, snapshotBeforeImport,
 } = require('../store');
 const { sendJson, readBody } = require('../http');
+const { syncAchievements } = require('../achievements');
 
 function isPlainObject(v) {
   return !!v && typeof v === 'object' && !Array.isArray(v);
@@ -24,6 +25,14 @@ function validateImportData(d) {
     if (!isPlainObject(ev) || typeof ev.id !== 'string' || typeof ev.title !== 'string' ||
         typeof ev.start !== 'string' || typeof ev.end !== 'string') {
       return '备份里的事件记录不完整（需要 id / title / start / end）';
+    }
+    if (ev.achievementKind !== undefined) {
+      if (!['milestone', 'goal'].includes(ev.achievementKind)) return '备份里的成就事件类型不合法';
+      if (typeof ev.achievementRefId !== 'string' || !ev.achievementRefId) return '备份里的成就事件缺少来源标识';
+      if (ev.completedAt !== undefined && typeof ev.completedAt !== 'string') return '备份里的成就事件完成时间格式不正确';
+    }
+    if (ev.achievementKind === undefined && ev.completedAt !== undefined && typeof ev.completedAt !== 'string') {
+      return '备份里的事件完成时间格式不正确';
     }
   }
   for (const g of d.goals) {
@@ -111,6 +120,7 @@ module.exports = async function handleBackup({ method, id, req, res }) {
       store.settings = next.settings;
       store.trash = next.trash;
       for (const name of ['events', 'goals', 'moods', 'settings', 'trash']) persist(name);
+      syncAchievements();
       writeMeta();
     } catch (e) {
       // 尽力回滚到导入前的内存与文件
@@ -127,7 +137,7 @@ module.exports = async function handleBackup({ method, id, req, res }) {
 
     return sendJson(res, 200, {
       ok: true,
-      imported: { events: next.events.length, goals: next.goals.length, moods: next.moods.length, trash: next.trash.length },
+      imported: { events: store.events.length, goals: store.goals.length, moods: store.moods.length, trash: store.trash.length },
       schemaVersion: SCHEMA_VERSION,
       preImportBackup: backupName,
     });

@@ -3,6 +3,7 @@
 
 const { store, persist, uid, now, TRASH_RETENTION_DAYS } = require('../store');
 const { sendJson } = require('../http');
+const { ACHIEVEMENT_ERROR, isAchievement, syncAchievements } = require('../achievements');
 
 const COLLECTION = { event: 'events', goal: 'goals', mood: 'moods' };
 
@@ -51,10 +52,14 @@ module.exports = async function handleTrash({ method, id, sub, res }) {
     if (store[collection].some((x) => x.id === item.data.id)) {
       return sendJson(res, 409, { error: '同一条数据已经存在，无法重复恢复' });
     }
+    if (item.type === 'event' && isAchievement(item.data)) {
+      return sendJson(res, 400, { error: ACHIEVEMENT_ERROR });
+    }
     store[collection].unshift(item.data);
     persist(collection);
     store.trash.splice(idx, 1);
     persist('trash');
+    if (item.type === 'goal') syncAchievements();
     return sendJson(res, 200, { ok: true, type: item.type, item: item.data });
   }
   if (method === 'DELETE' && id) {

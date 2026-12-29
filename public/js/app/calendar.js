@@ -18,12 +18,24 @@ function openCalDayPop(ds, anchorEl) {
   pop.dataset.date = ds;
   pop.innerHTML = `
     <div class="cdp-head"><strong>${fmtDateCn(ds)} · 周${weekDayCn(ds)}</strong><button type="button" class="cdp-close" data-cdp-close="1" aria-label="关闭">×</button></div>
-    <div class="cdp-list">${evs.map((e) => `
+    <div class="cdp-list">${evs.map((e) => {
+      if (e.achievementKind === 'goal' || e.achievementKind === 'milestone') {
+        // 成就是完成当天留下的痕迹：只展示，不进编辑弹窗
+        const kind = e.achievementKind === 'goal' ? 'goal' : 'milestone';
+        return `
+      <div class="cdp-item ach ach-${kind}" data-ach="${e.id}" title="${escapeHtml(e.title)}">
+        <span class="cdp-dot" aria-hidden="true"></span>
+        <span class="cdp-t">${escapeHtml(e.title)}</span>
+        <span class="cdp-tm">${kind === 'goal' ? '目标达成' : '里程碑达成'}</span>
+      </div>`;
+      }
+      return `
       <button type="button" class="cdp-item" data-edit="${e.id}" style="--ev-color:${TYPE_COLOR[e.type] || '#a8b0bf'}">
         <span class="cdp-dot" aria-hidden="true"></span>
         <span class="cdp-t">${escapeHtml(e.title)}</span>
         <span class="cdp-tm">${isMultiDayEvent(e) ? '跨天' : (e.allDay ? '全天' : fmtTime(e.start))}</span>
-      </button>`).join('') || '<div class="cdp-empty">当日暂无事件</div>'}
+      </button>`;
+    }).join('') || '<div class="cdp-empty">当日暂无事件</div>'}
     </div>
     <button type="button" class="cdp-add" data-cal-new="${ds}">＋ 新建当日事件</button>`;
   pop.hidden = false;
@@ -51,7 +63,8 @@ function renderCalendar() {
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const monthEndDs = fmtDate(new Date(year, month, daysInMonth));
   const monthStartDs = fmtDate(first);
-  const monthCount = state.events.filter((e) => eventStartDay(e) <= monthEndDs && eventEndDay(e) >= monthStartDs).length;
+  // 「n 项安排」是计划事项，不含成就痕迹
+  const monthCount = state.events.filter((e) => !e.achievementKind && eventStartDay(e) <= monthEndDs && eventEndDay(e) >= monthStartDs).length;
   $('#cal-count').textContent = `${monthCount} 项安排`;
 
   const dow = ['日', '一', '二', '三', '四', '五', '六'];
@@ -108,11 +121,20 @@ function renderCalendar() {
       if (b.lane >= CAL_MAX_LANES) continue;
       const e = b.e;
       const multi = isMultiDayEvent(e);
+      const gridPos = `grid-column:${b.c0 + 1} / span ${b.c1 - b.c0 + 1}; grid-row:${b.lane + 1};`;
+      if (e.achievementKind === 'goal' || e.achievementKind === 'milestone') {
+        // 金色只读条：不加 .done 删除线、不绑 data-edit
+        const kind = e.achievementKind === 'goal' ? 'goal' : 'milestone';
+        const achCls = ['cal-bar', 'ach', `ach-${kind}`].filter(Boolean).join(' ');
+        const achTip = `${e.title} · ${kind === 'goal' ? '目标达成' : '里程碑达成'} · ${e.start.slice(5, 10).replace('-', '月')}日`;
+        barsHtml.push(`<span class="${achCls}" data-ach="${e.id}" title="${escapeHtml(achTip)}" style="${gridPos}">${escapeHtml(e.title)}</span>`);
+        continue;
+      }
       const cls = ['cal-bar', multi ? 'span' : '', b.contL ? 'cont-l' : '', b.contR ? 'cont-r' : '', e.completed ? 'done' : ''].filter(Boolean).join(' ');
       const tip = multi
         ? `${e.title}（${e.start.slice(5, 16).replace('T', ' ')} 至 ${e.end.slice(5, 16).replace('T', ' ')}）`
         : `${e.title}（${e.start.slice(5, 16).replace('T', ' ')}）`;
-      barsHtml.push(`<button type="button" class="${cls}" data-edit="${e.id}" title="${escapeHtml(tip)}" style="--ev-color:${TYPE_COLOR[e.type] || '#a8b0bf'}; grid-column:${b.c0 + 1} / span ${b.c1 - b.c0 + 1}; grid-row:${b.lane + 1};">${escapeHtml(e.title)}</button>`);
+      barsHtml.push(`<button type="button" class="${cls}" data-edit="${e.id}" title="${escapeHtml(tip)}" style="--ev-color:${TYPE_COLOR[e.type] || '#a8b0bf'}; ${gridPos}">${escapeHtml(e.title)}</button>`);
     }
     for (let c = 0; c < 7; c++) {
       if (overflow[c] > 0) {

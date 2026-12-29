@@ -4,6 +4,7 @@
 const { store, persist, uid, now } = require('../store');
 const { sendJson, readBody } = require('../http');
 const { moveToTrash } = require('./trash');
+const { syncAchievements } = require('../achievements');
 
 module.exports = async function handleGoals({ method, id, sub, subId, req, res }) {
   if (method === 'GET' && !id) return sendJson(res, 200, store.goals);
@@ -28,6 +29,7 @@ module.exports = async function handleGoals({ method, id, sub, subId, req, res }
     };
     store.goals.push(g);
     persist('goals');
+    syncAchievements();
     return sendJson(res, 201, g);
   }
 
@@ -44,6 +46,7 @@ module.exports = async function handleGoals({ method, id, sub, subId, req, res }
       updatedAt: now(),
     });
     persist('goals');
+    syncAchievements();
     return sendJson(res, 200, store.goals[idx]);
   }
 
@@ -58,6 +61,7 @@ module.exports = async function handleGoals({ method, id, sub, subId, req, res }
       store.settings.hallFeatured = store.settings.hallFeatured.filter((x) => x !== id);
       persist('settings');
     }
+    syncAchievements();
     return sendJson(res, 200, { ok: true, trashId: item.id });
   }
 
@@ -70,6 +74,7 @@ module.exports = async function handleGoals({ method, id, sub, subId, req, res }
     if (!goal.achievedAt) goal.achievedAt = now();
     goal.updatedAt = now();
     persist('goals');
+    syncAchievements();
     return sendJson(res, 200, goal);
   }
 
@@ -93,6 +98,7 @@ module.exports = async function handleGoals({ method, id, sub, subId, req, res }
       store.settings.hallFeatured = store.settings.hallFeatured.filter((x) => x !== id);
       persist('settings');
     }
+    syncAchievements();
     return sendJson(res, 200, goal);
   }
 
@@ -106,6 +112,7 @@ module.exports = async function handleGoals({ method, id, sub, subId, req, res }
       const m = { id: uid(), title: b.title.trim(), done: false, due: b.due || '' };
       goal.milestones.push(m);
       persist('goals');
+      syncAchievements();
       return sendJson(res, 201, m);
     }
     if (subId && method === 'PUT') {
@@ -124,6 +131,7 @@ module.exports = async function handleGoals({ method, id, sub, subId, req, res }
       if (!nextDone) delete next.doneAt;
       goal.milestones[mi] = next;
       persist('goals');
+      syncAchievements();
       return sendJson(res, 200, goal.milestones[mi]);
     }
     if (subId && method === 'DELETE') {
@@ -131,6 +139,7 @@ module.exports = async function handleGoals({ method, id, sub, subId, req, res }
       goal.milestones = goal.milestones.filter((m) => m.id !== subId);
       if (goal.milestones.length === before) return sendJson(res, 404, { error: '里程碑不存在' });
       persist('goals');
+      syncAchievements();
       return sendJson(res, 200, { ok: true });
     }
   }

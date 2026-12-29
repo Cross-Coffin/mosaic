@@ -1,6 +1,6 @@
-# Mosaic 数据模型与 API（schemaVersion 2）
+# Mosaic 数据模型与 API（schemaVersion 3）
 
-> 所有数据在本机 `data/`（打包后是 exe 旁 `data/`）。当前格式版本 **2**（v1.2.0 起），版本号在 `data/meta.json`。迁移与备份细节见 [DATA-SAFETY.md](DATA-SAFETY.md)。
+> 所有数据在本机 `data/`（打包后是 exe 旁 `data/`）。当前格式版本 **3**（v1.4.0 起；v2 自 v1.2.0 起），版本号在 `data/meta.json`。迁移与备份细节见 [DATA-SAFETY.md](DATA-SAFETY.md)。
 
 ## 文件
 
@@ -47,13 +47,42 @@
 | `type` | string | 类型（work / study / life / health / other 等，见 `shared/util.js` TYPE_LABEL） |
 | `important` / `urgent` | boolean | 四象限 |
 | `completed` | boolean | 完成 |
-| `deferredDates` | string[] | 在哪些日期（`YYYY-MM-DD`）被「今天不做」隐藏，仅当天生效 |
+| `completedAt` | ISO 字符串，可选 | 完成时间（v3 新增）。`PATCH /events/:id/complete` 每次传 `completed:true` 写入当前时间，传 `false` 删除该字段；旧数据按 `updatedAt \|\| createdAt` 近似 |
+| `deferredDates` | string[] | 在哪些日期（`YYYY-MM-DD`）被「今天不做」隐藏，仅当天生效；当日提醒同步暂停（保留轨道状态与 `nextAt`），取消延期且未过宽限期可恢复 |
 | `reminderEnabled` | boolean | 单日/单轨提醒开关 |
 | `reminderMinutes` | number | 提前量 0–4320 分钟 |
 | `reminderStatus` | `'off' \| 'scheduled' \| 'ringing' \| 'expired' \| 'stopped' \| 'missed'` | `missed` 为 v1.2 新增：到点超过宽限期（默认 10 分钟）仍未触发则标记并静音，不再补响 |
 | `reminderNextAt` | number(ms) \| null | 下次触发时刻 |
 | `reminderLastFiredAt` / `reminderCount` / `reminderSnoozeMin` | number | 上次触发 / 次数 / 贪睡偏好 |
 | `reminderTracks` | `{start:{enabled,minutes,status,nextAt,lastFiredAt,count}, due:{...}} \| null` | 跨天事件双轨（开始前 / 截止前），单日为 `null` |
+| `achievementKind` | `'milestone' \| 'goal'`，可选 | 仅成就记录（v3 新增，只读派生数据），见下节 |
+| `achievementRefId` | string，可选 | 成就记录的来源：里程碑 `id` 或目标 `id`（v3 新增） |
+
+## 成就记录 achievement（v3 新增）
+
+里程碑达成与目标达成不新建集合、不新建文件，而是由 [`server/achievements.js`](../server/achievements.js) 对账生成、存在 `events` 数组里的**只读事件**。
+
+| 字段 | 值 |
+|---|---|
+| `id` | 生成时 `crypto.randomUUID()`，之后固定不变 |
+| `title` | `里程碑达成 · <里程碑标题>` / `目标达成 · <目标标题>`（来源改名后对账同步） |
+| `start` / `end` | 成就当天的本地日 `YYYY-MM-DDT00:00` → `T23:59`；ISO 时间先转本地日期取日，不截字符串前 10 位 |
+| `allDay` / `completed` | `true` / `true` |
+| `type` | `'other'`（金色由成就字段决定，不靠 type） |
+| `important` / `urgent` | `false` / `false` |
+| `location` / `description` | 空字符串 |
+| `deferredDates` / `reminderTracks` | `[]` / `null` |
+| `achievementKind` | `'milestone'`（里程碑）或 `'goal'`（目标） |
+| `achievementRefId` | 来源里程碑 `id` 或目标 `id` |
+| `completedAt` | 来源的 `doneAt` / `achievedAt`；缺失时依次回退 `updatedAt → createdAt → 当前时间`；更新时若来源仍无时间则沿用已有记录的 `completedAt`，不漂移 |
+| 提醒字段 | `reminderEnabled:false`、`reminderStatus:'off'`、`reminderNextAt:null`，其余取默认值 |
+| `createdAt` / `updatedAt` | 生成时刻 / 最近一次字段真正变化的时刻 |
+
+- **期望集合**：每个 `milestones[].done === true` 的里程碑 → 一条里程碑成就；每个 `goal.done === true` 的目标（含已归档）→ 一条目标成就。键为 `achievementKind + achievementRefId`，一个来源至多一条；重复、非法、来源已不存在的派生记录在对账时被剔除，同一来源重复出现时保留数组里最靠前的一条。
+- **对账（reconcile）**：期望有实际没有 → 新建；两边都有 → 更新标题、日期、`completedAt`（保留原 `id`、`createdAt`）；实际有但已不在期望里 → 删除。取消里程碑勾选 / 删除里程碑 / 删除目标进回收站 → 对应成就消失；重新勾选 / 从回收站恢复目标 → 按新的 `doneAt` / `achievedAt` 重新生成；归档目标成就保留。
+- **时机**：`server/store.js` 的 `MIGRATIONS[3]`（纯函数，首次升 v3 时）、`routes/goals.js` 的每个写操作（新建/改名/达成/归档/删除目标，里程碑增删改）、`routes/trash.js` 恢复目标后、`routes/backup.js` 导入成功后。`syncAchievements()` 只在校验出变化时 `persist('events')`。
+- **只读**：`routes/events.js` 的 `PUT`、`DELETE`、`PATCH /complete`、`POST /reminder`、`POST /defer` 遇到成就记录返回 400 `成就记录由目标自动生成，不能直接修改`；`POST /trash/:id/restore` 恢复成就记录同样 400；成就记录从不进回收站。
+- **出现范围**：只在「日历」（金色只读条）与「统计页拼图」出现。`GET /events` 原样返回全部事件（含成就，供前端渲染）；今日列表与象限计数、搜索（`routes/search.js`）、数据统计（`server/stats.js`）、提醒的今日进度（`reminders.js` 的 `todayQuest`）一律排除。提醒关闭且 `completed:true`，不响铃、不参与冲突检测（`findConflicts` 忽略已完成事件）。
 
 ## 目标 goal
 
@@ -98,9 +127,10 @@
 
 ## 迁移
 
-- `SCHEMA_VERSION = 2`。`MIGRATIONS[1]`：补 `completed` / `deferredDates` / `reminderTracks` / `milestones` / `done` / `archived` / `settings.hallFeatured`。`MIGRATIONS[2]`：补 `trash: []` 与 `settings.ui`（用 `DEFAULT_UI` 补齐）。
+- `SCHEMA_VERSION = 3`。`MIGRATIONS[1]`：补 `completed` / `deferredDates` / `reminderTracks` / `milestones` / `done` / `archived` / `settings.hallFeatured`。`MIGRATIONS[2]`：补 `trash: []` 与 `settings.ui`（用 `DEFAULT_UI` 补齐）。
+- `MIGRATIONS[3]`（v3，v1.4.0 新增）：已 `completed` 但缺 `completedAt` 的普通事件按 `updatedAt → createdAt → 当前时间` 补上，已有的不覆盖；再调用纯函数 `reconcileAchievements(data.events, data.goals)` 从已达成目标 / 已完成里程碑重建全部成就记录（重复、非法派生记录被清理）。幂等，重复执行结果不变。
 - 启动时 `runStartupMigrations()` 读 `meta.json`，`current < SCHEMA_VERSION` 时逐级执行并写盘；`meta` 版本高于程序版本时跳过迁移并告警（不破坏数据）。
-- 导入备份时同样走 `migrateData`，任何声明的版本都先补齐 v1 字段再执行 v2 迁移。
+- 导入备份时同样走 `migrateData`，任何声明的版本都依次补齐 v1、v2 字段再执行 v3 迁移；导入成功后路由再 `syncAchievements()` 一次，修复不一致的成就记录。
 - 改结构必须：`SCHEMA_VERSION + 1` → 写幂等 `MIGRATIONS[n]` → 同步 `backup.js` 的校验与 `snapshotBeforeImport` → 加测试。
 
 ## API 一览
@@ -111,23 +141,23 @@
 |---|---|
 | `GET /events` | 全部日程 |
 | `POST /events` | 新建；返回 `{ event, conflicts }`（201）；与已有日程重叠时 409 冲突 |
-| `PUT /events/:id` | 编辑 |
-| `PATCH /events/:id/complete` | `{ completed }` |
-| `PATCH /events/:id/defer` / `undefer` | `{ date }` 当天隐藏/恢复 |
-| `POST /events/:id/reminder` | `{ action: 'snooze' \| 'stop', track?, minutes? }` |
-| `DELETE /events/:id` | 软删除 → 回收站，返回 `{ ok, trashId }` |
+| `PUT /events/:id` | 编辑（成就记录 400） |
+| `PATCH /events/:id/complete` | `{ completed }`；`true` 写入 `completedAt=now`，`false` 删除该字段（成就记录 400） |
+| `POST /events/:id/defer` | `{ date, deferred }` 当天隐藏/恢复（`deferred:false` 恢复）；成就记录 400 |
+| `POST /events/:id/reminder` | `{ action: 'snooze' \| 'stop', track?, minutes? }`；成就记录 400 |
+| `DELETE /events/:id` | 软删除 → 回收站，返回 `{ ok, trashId }`；成就记录 400、不进回收站 |
 | `GET /goals` / `POST /goals` / `PUT /goals/:id` / `DELETE /goals/:id` | 目标 CRUD（POST 返回目标对象，201；DELETE 软删） |
 | `POST /goals/:id/achieve` / `archive` / `restore` | 达成 / 收录陈列馆 / 移回目标区 |
-| `POST /goals/:id/milestones` / `PUT .../milestones/:mid` / `DELETE ...` | 里程碑 |
+| `POST /goals/:id/milestones` / `PUT .../milestones/:mid` / `DELETE ...` | 里程碑；`PUT` 支持部分更新（只传 `title` 时保留 `done`/`due`/`doneAt`，仅完成态翻转时重盖 `doneAt`） |
 | `GET /moods` / `POST /moods` / `PUT /moods/:id` / `DELETE /moods/:id` | 情绪 CRUD（DELETE 软删） |
 | `GET /stats?days=30` | 统计；`days=0` 全部时段 |
 | `GET /settings` / `PUT /settings` | 设置；`ui` 字段级合并清洗 |
 | `GET /reminders` | `collectReminders()` 结果 |
 | `GET /backup` | 导出备份包 `{ format, schemaVersion, exportedAt, warnings, data }` |
 | `POST /backup` | 导入恢复；校验→快照→替换→失败回滚；返回 `{ ok, imported, schemaVersion, preImportBackup }` |
-| `GET /search?q=&limit=20` | 跨日程（标题/描述/地点）、目标（标题/描述/里程碑）、情绪（note/extra/mood）；大小写不敏感；`limit` 最大 50；空 q 返回空结果 |
+| `GET /search?q=&limit=20` | 跨日程（标题/描述/地点，**跳过成就记录**）、目标（标题/描述/里程碑）、情绪（note/extra/mood）；大小写不敏感；`limit` 最大 50；空 q 返回空结果 |
 | `GET /trash` | `{ items, retentionDays }`（顺带清理过期） |
-| `POST /trash/:id/restore` | 恢复 |
+| `POST /trash/:id/restore` | 恢复；成就记录 400；恢复目标后对账重建其成就 |
 | `DELETE /trash/:id` / `DELETE /trash` | 彻底删除 / 清空 |
 
 ## 统计返回结构（`computeStats(days)`）

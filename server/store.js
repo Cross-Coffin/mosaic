@@ -19,7 +19,7 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
 const BACKUP_KEEP_DAYS = 14;
 const PRE_IMPORT_KEEP = 10;
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 const TRASH_RETENTION_DAYS = 30;
 
 const FILES = {
@@ -266,6 +266,18 @@ const MIGRATIONS = {
     if (!Array.isArray(data.trash)) data.trash = [];
     const ui = data.settings.ui && typeof data.settings.ui === 'object' && !Array.isArray(data.settings.ui) ? data.settings.ui : {};
     data.settings.ui = Object.assign({}, DEFAULT_UI, ui);
+    return data;
+  },
+  // v3：普通已完成事件补 completedAt；按目标状态重建只读的成就事件（幂等，重复执行不产生重复）
+  3(data) {
+    const ts = new Date().toISOString();
+    const { pickTime, reconcileAchievements } = require('./achievements');
+    for (const ev of data.events) {
+      if (!ev || ev.achievementKind || !ev.completed || ev.completedAt) continue;
+      const t = pickTime(ev.updatedAt, ev.createdAt, ts);
+      if (t) ev.completedAt = t;
+    }
+    reconcileAchievements(data.events, data.goals, { now: ts });
     return data;
   },
 };

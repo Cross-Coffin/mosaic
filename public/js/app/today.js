@@ -11,7 +11,7 @@ async function loadAll() {
   const [events, goals, moods, settings, stats] = await Promise.all([
     api('GET', '/events'),
     api('GET', '/goals'),
-    api('GET', '/moods?days=60'),
+    api('GET', '/moods?days=0'), // 拼图可翻到往年，情绪记录需要全量
     api('GET', '/settings'),
     api('GET', '/stats?days=' + encodeURIComponent(state.statsDays)),
   ]);
@@ -46,7 +46,8 @@ function renderToday() {
   $('#today-sub').textContent = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 · 星期${'日一二三四五六'[d.getDay()]}`;
   $('#sidebar-date').textContent = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
 
-  const allToday = state.events.filter((e) => eventOnDate(e, t));
+  // 成就事件只在日历与统计拼图里出现；今日列表、象限与计数一律当作不存在
+  const allToday = state.events.filter((e) => !e.achievementKind && eventOnDate(e, t));
   const todayEvents = allToday.filter((e) => !isDeferredOn(e, t));
   const deferredToday = allToday.filter((e) => isDeferredOn(e, t));
   const active = todayEvents.filter((e) => !e.completed);
