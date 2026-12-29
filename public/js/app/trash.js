@@ -9,8 +9,9 @@ let emptyArmed = false;
 let emptyTimer = null;
 
 function daysLeft(expiresAt) {
+  if (!expiresAt) return null;
   const t = new Date(expiresAt).getTime();
-  if (!Number.isFinite(t)) return 0;
+  if (!Number.isFinite(t)) return null;
   return Math.max(0, Math.ceil((t - Date.now()) / 86400000));
 }
 
@@ -40,7 +41,7 @@ function renderTrash() {
       <span class="trash-type trash-type-${escapeHtml(it.type)}">${TRASH_TYPE_LABEL[it.type] || escapeHtml(it.type)}</span>
       <div class="trash-main">
         <div class="trash-label">${escapeHtml(it.label || '未命名')}</div>
-        <div class="trash-meta">删除于 ${fmtStamp(it.deletedAt)} · ${left > 0 ? `还剩 ${left} 天` : '即将清除'}</div>
+        <div class="trash-meta">删除于 ${fmtStamp(it.deletedAt)} · ${left === null ? '不过期' : (left > 0 ? `还剩 ${left} 天` : '即将清除')}</div>
       </div>
       <div class="trash-actions">
         <button type="button" class="btn ghost trash-btn" data-trash-restore="${escapeHtml(it.id)}">恢复</button>
