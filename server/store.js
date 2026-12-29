@@ -1,5 +1,12 @@
-// Mosaic 数据层：JSON 文件存储（原子写入）+ 内存 store + 持久化
+// Mosaic 数据层：JSON 文件存储（原子写入 + 自动备份 + 损坏隔离 + schema 迁移）
 // 路径规则：开发 = 项目 data/；打包后由 Electron 通过 MOSAIC_DATA_DIR 指向 exe 旁 data/
+//
+// 数据安全约定：
+//   - 每次写盘前：把上一版复制为 <name>.json.bak；每天第一次写入前再把当日之前的版本
+//     复制到 backups/<name>.<YYYY-MM-DD>.json（每个文件保留最近 BACKUP_KEEP_DAYS 天）
+//   - 解析失败：把坏文件改名为 <name>.json.corrupt-<时间戳> 保留，并写 <name>.json.locked
+//     标记；本进程及之后重启都拒绝写这个资源（persist 抛错），直到导入恢复或人工处理
+//   - schemaVersion 存于 data/meta.json；旧数据启动时按 MIGRATIONS 逐级迁移
 'use strict';
 
 const fs = require('fs');
@@ -9,6 +16,10 @@ const crypto = require('crypto');
 const ROOT = path.join(__dirname, '..');
 const DATA_DIR = process.env.MOSAIC_DATA_DIR || path.join(ROOT, 'data');
 const PUBLIC_DIR = path.join(ROOT, 'public');
+const BACKUP_DIR = path.join(DATA_DIR, 'backups');
+const BACKUP_KEEP_DAYS = 14;
+const PRE_IMPORT_KEEP = 10;
+const SCHEMA_VERSION = 1;
 
 const FILES = {
   events: 'events.json',
@@ -29,30 +40,239 @@ function ensureDataDir() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
-function loadJson(file, fallback) {
-  if (!fs.existsSync(file)) return fallback;
+function ensureBackupDir() {
+  if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
+}
+
+function pad2(n) { return String(n).padStart(2, '0'); }
+
+// 本地日期 YYYY-MM-DD（按天轮转的备份名用本地日期，和用户感知一致）
+function localDateStr(d = new Date()) {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+// 本地时间戳 YYYYMMDD-HHmmss-SSS（隔离文件 / 导入前快照用）
+function localStamp(d = new Date()) {
+  return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}-${String(d.getMilliseconds()).padStart(3, '0')}`;
+}
+
+// ---------- 备份轮转 ----------
+
+function pruneDailyBackups(base) {
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    const prefix = base + '.';
+    const names = fs.readdirSync(BACKUP_DIR)
+      .filter((n) => n.startsWith(prefix) && /^\d{4}-\d{2}-\d{2}\.json$/.test(n.slice(prefix.length)))
+      .sort();
+    while (names.length > BACKUP_KEEP_DAYS) {
+      fs.unlinkSync(path.join(BACKUP_DIR, names.shift()));
+    }
   } catch (e) {
-    console.error(`[mosaic] 读取 ${path.basename(file)} 失败：${e.message}`);
+    console.error(`[mosaic] 清理旧备份失败：${e.message}`);
+  }
+}
+
+// 写入前调用：保留上一版 .bak；每天首次写入时额外存一份当日之前的日备份
+function backupBeforeWrite(file) {
+  if (!fs.existsSync(file)) return null;
+  ensureBackupDir();
+  const base = path.basename(file, '.json');
+  const daily = path.join(BACKUP_DIR, `${base}.${localDateStr()}.json`);
+  if (!fs.existsSync(daily)) {
+    fs.copyFileSync(file, daily);
+    pruneDailyBackups(base);
+  }
+  fs.copyFileSync(file, file + '.bak');
+  return daily;
+}
+
+// ---------- 损坏隔离（持久锁定标记） ----------
+
+const lockedResources = new Map(); // 绝对路径 -> { quarantinedTo, message }
+
+function lockMarkerPath(file) { return file + '.locked'; }
+
+function lockResource(file, info) {
+  lockedResources.set(file, info);
+  try {
+    fs.writeFileSync(lockMarkerPath(file), JSON.stringify({
+      file: path.basename(file),
+      quarantinedTo: info.quarantinedTo ? path.basename(info.quarantinedTo) : null,
+      message: info.message,
+      lockedAt: new Date().toISOString(),
+    }, null, 2), 'utf8');
+  } catch (e) {
+    console.error(`[mosaic] 写入锁定标记失败：${e.message}`);
+  }
+}
+
+function readLockMarker(file) {
+  const marker = lockMarkerPath(file);
+  if (!fs.existsSync(marker)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(marker, 'utf8'));
+  } catch (_) {
+    return { quarantinedTo: null, message: `数据文件 ${path.basename(file)} 处于锁定状态（.locked 标记不可读）` };
+  }
+}
+
+function loadJson(file, fallback) {
+  // 之前进程隔离过、还没恢复：保持锁定，避免把空数据写回去
+  const marker = readLockMarker(file);
+  if (marker) {
+    const info = {
+      quarantinedTo: marker.quarantinedTo ? path.join(path.dirname(file), marker.quarantinedTo) : null,
+      message: marker.message || `数据文件 ${path.basename(file)} 已锁定，暂停写入`,
+    };
+    lockedResources.set(file, info);
+    console.error(`[mosaic] ${info.message}`);
+    return fallback;
+  }
+  if (!fs.existsSync(file)) return fallback;
+  let text;
+  try {
+    text = fs.readFileSync(file, 'utf8');
+  } catch (e) {
+    const message = `读取 ${path.basename(file)} 失败（${e.message}），为避免覆盖已暂停该资源写入`;
+    lockResource(file, { quarantinedTo: null, message });
+    console.error(`[mosaic] ${message}`);
+    return fallback;
+  }
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    // 坏文件改名保留（绝不删除），再写锁定标记
+    let quarantinedTo = null;
+    const stamp = localStamp();
+    let target = `${file}.corrupt-${stamp}`;
+    let i = 1;
+    while (fs.existsSync(target)) target = `${file}.corrupt-${stamp}-${i++}`;
+    try {
+      fs.renameSync(file, target);
+      quarantinedTo = target;
+    } catch (re) {
+      console.error(`[mosaic] 隔离损坏文件 ${path.basename(file)} 失败：${re.message}`);
+    }
+    const message = quarantinedTo
+      ? `数据文件 ${path.basename(file)} 解析失败，已隔离为 ${path.basename(quarantinedTo)}；为避免覆盖，该资源已暂停写入`
+      : `数据文件 ${path.basename(file)} 解析失败且隔离失败（原文件保留）；为避免覆盖，该资源已暂停写入`;
+    lockResource(file, { quarantinedTo, message });
+    console.error(`[mosaic] ${message}（${e.message}）`);
     return fallback;
   }
 }
 
+// 导入恢复时调用：清掉锁定标记，允许重新写入（调用方负责先校验备份内容）
+function clearDataLocks() {
+  for (const file of Array.from(lockedResources.keys())) {
+    try {
+      if (fs.existsSync(lockMarkerPath(file))) fs.unlinkSync(lockMarkerPath(file));
+    } catch (e) {
+      console.error(`[mosaic] 清除锁定标记失败：${e.message}`);
+    }
+  }
+  lockedResources.clear();
+}
+
+function getDataHealth() {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    backupKeepDays: BACKUP_KEEP_DAYS,
+    locked: Array.from(lockedResources.entries()).map(([file, info]) => ({
+      file: path.basename(file),
+      quarantinedTo: info.quarantinedTo ? path.basename(info.quarantinedTo) : null,
+      message: info.message,
+    })),
+  };
+}
+
+// ---------- 原子写入 ----------
+
 function saveJson(file, data) {
   ensureDataDir();
   const tmp = file + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
-  // Windows 下 rename 覆盖已存在文件需要先删除目标
+  const json = JSON.stringify(data, null, 2);
+  // 先完整写入临时文件并 fsync，再替换正式文件
+  const fd = fs.openSync(tmp, 'w');
   try {
+    fs.writeFileSync(fd, json, 'utf8');
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+  // 备份现有版本（备份失败不阻塞写入，但留下日志）
+  try {
+    backupBeforeWrite(file);
+  } catch (e) {
+    console.error(`[mosaic] 写入前备份失败（继续写入）：${e.message}`);
+  }
+  try {
+    // Windows 下 Node 的 rename 会覆盖已存在文件；失败时保留原文件，绝不再先删原件
     fs.renameSync(tmp, file);
   } catch (e) {
-    if (fs.existsSync(file)) fs.unlinkSync(file);
-    fs.renameSync(tmp, file);
+    try { fs.unlinkSync(tmp); } catch (_) { /* ignore */ }
+    throw e;
   }
 }
 
-// 启动时载入一次；之后所有读写都走这个内存 store，写操作后调用 persist(name) 落盘
+// ---------- schemaVersion 与迁移 ----------
+
+// 迁移函数按「目标版本」登记，必须幂等。v1 = 首个带版本号的基线：补齐早期数据缺失的缺省字段
+const MIGRATIONS = {
+  1(data) {
+    for (const ev of data.events) {
+      if (typeof ev.completed !== 'boolean') ev.completed = !!ev.completed;
+      if (!Array.isArray(ev.deferredDates)) ev.deferredDates = [];
+      if (!Object.prototype.hasOwnProperty.call(ev, 'reminderTracks')) ev.reminderTracks = null;
+    }
+    for (const g of data.goals) {
+      if (!Array.isArray(g.milestones)) g.milestones = [];
+      if (typeof g.done !== 'boolean') g.done = !!g.done;
+      if (typeof g.archived !== 'boolean') g.archived = !!g.archived;
+    }
+    data.settings = Object.assign({}, DEFAULT_SETTINGS, data.settings || {});
+    if (!Array.isArray(data.settings.hallFeatured)) data.settings.hallFeatured = [];
+    return data;
+  },
+};
+
+function migrateData(data, fromVersion) {
+  const out = {
+    events: Array.isArray(data && data.events) ? data.events : [],
+    goals: Array.isArray(data && data.goals) ? data.goals : [],
+    moods: Array.isArray(data && data.moods) ? data.moods : [],
+    settings: Object.assign({}, DEFAULT_SETTINGS,
+      data && data.settings && typeof data.settings === 'object' && !Array.isArray(data.settings) ? data.settings : {}),
+  };
+  const from = Number.isInteger(fromVersion) && fromVersion >= 0 ? fromVersion : 0;
+  // v1 的补缺省是幂等的（只补缺失字段、不覆盖已有值）：无论备份声明哪个版本都先补齐，
+  // 这样即便手工改过 schemaVersion 或字段不全的备份也能安全导入
+  if (SCHEMA_VERSION >= 1) MIGRATIONS[1](out);
+  for (let v = Math.max(from + 1, 2); v <= SCHEMA_VERSION; v++) {
+    if (MIGRATIONS[v]) MIGRATIONS[v](out);
+  }
+  return out;
+}
+
+const META_PATH = path.join(DATA_DIR, 'meta.json');
+
+function readSchemaVersion() {
+  try {
+    if (!fs.existsSync(META_PATH)) return 0;
+    const meta = JSON.parse(fs.readFileSync(META_PATH, 'utf8'));
+    return Number.isInteger(meta.schemaVersion) ? meta.schemaVersion : 0;
+  } catch (e) {
+    console.error(`[mosaic] 读取 meta.json 失败，按 v0 处理：${e.message}`);
+    return 0;
+  }
+}
+
+function writeMeta() {
+  saveJson(META_PATH, { schemaVersion: SCHEMA_VERSION, updatedAt: new Date().toISOString() });
+}
+
+// ---------- 启动载入 ----------
+
 const store = {
   events: loadJson(path.join(DATA_DIR, FILES.events), []),
   goals: loadJson(path.join(DATA_DIR, FILES.goals), []),
@@ -61,7 +281,69 @@ const store = {
 };
 
 function persist(name) {
-  saveJson(path.join(DATA_DIR, FILES[name]), store[name]);
+  const file = path.join(DATA_DIR, FILES[name]);
+  const lock = lockedResources.get(file);
+  if (lock) {
+    const err = new Error(lock.message + '。请导入备份恢复，或关闭 Mosaic 后手工处理隔离文件再重启');
+    err.code = 'DATA_QUARANTINED';
+    throw err;
+  }
+  saveJson(file, store[name]);
+}
+
+function runStartupMigrations() {
+  const current = readSchemaVersion();
+  if (current > SCHEMA_VERSION) {
+    console.warn(`[mosaic] meta.json 版本 v${current} 高于程序支持的 v${SCHEMA_VERSION}，跳过迁移`);
+    return;
+  }
+  if (current === SCHEMA_VERSION) return;
+  Object.assign(store, migrateData(store, current));
+  for (const name of Object.keys(FILES)) {
+    const file = path.join(DATA_DIR, FILES[name]);
+    if (lockedResources.has(file)) continue; // 损坏隔离的资源保持原样，等待导入恢复
+    try {
+      persist(name);
+    } catch (e) {
+      console.error(`[mosaic] 迁移落盘 ${name} 失败：${e.message}`);
+    }
+  }
+  try {
+    writeMeta();
+  } catch (e) {
+    console.error(`[mosaic] 写入 meta.json 失败：${e.message}`);
+  }
+  console.log(`[mosaic] 数据 schema 已从 v${current} 迁移到 v${SCHEMA_VERSION}`);
+}
+
+runStartupMigrations();
+
+// 导入前把当前全部数据存一份完整快照（backups/pre-import-*.json，只留最近 PRE_IMPORT_KEEP 份）
+function snapshotBeforeImport() {
+  ensureBackupDir();
+  const name = `pre-import-${localStamp()}.json`;
+  const file = path.join(BACKUP_DIR, name);
+  const bundle = {
+    format: 'mosaic-backup',
+    schemaVersion: SCHEMA_VERSION,
+    exportedAt: new Date().toISOString(),
+    data: {
+      events: store.events,
+      goals: store.goals,
+      moods: store.moods,
+      settings: store.settings,
+    },
+  };
+  fs.writeFileSync(file, JSON.stringify(bundle, null, 2), 'utf8');
+  try {
+    const names = fs.readdirSync(BACKUP_DIR)
+      .filter((n) => /^pre-import-\d{8}-\d{6}-\d{3}\.json$/.test(n))
+      .sort();
+    while (names.length > PRE_IMPORT_KEEP) fs.unlinkSync(path.join(BACKUP_DIR, names.shift()));
+  } catch (e) {
+    console.error(`[mosaic] 清理旧导入快照失败：${e.message}`);
+  }
+  return name;
 }
 
 function uid() {
@@ -73,8 +355,11 @@ function now() {
 }
 
 module.exports = {
-  ROOT, DATA_DIR, PUBLIC_DIR,
+  ROOT, DATA_DIR, PUBLIC_DIR, BACKUP_DIR,
   FILES, DEFAULT_SETTINGS,
+  SCHEMA_VERSION, MIGRATIONS, BACKUP_KEEP_DAYS,
   ensureDataDir, loadJson, saveJson,
   store, persist, uid, now,
+  migrateData, readSchemaVersion, writeMeta,
+  clearDataLocks, getDataHealth, snapshotBeforeImport,
 };
