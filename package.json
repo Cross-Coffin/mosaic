@@ -1,6 +1,6 @@
 {
   "name": "mosaic",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "description": "MOSAIC —— 个人本机日程拼图桌面应用",
   "main": "main.js",
   "scripts": {
