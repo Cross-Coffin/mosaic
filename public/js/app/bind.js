@@ -11,7 +11,7 @@ import { archiveGoal, closeHallModal, hallFocusables, hallState, openHallModal, 
 import { closeMoodDetail, extraMood, openMoodDetail, renderMoodPicker } from './mood.js';
 import { initMosaic } from './mosaic.js';
 import { closeMosaicSelects } from './select.js';
-import { applyPersistedUi, chooseImportFile, closeSettingsModal, confirmImportData, exportAllData, onImportFileChosen, onVolumeInput, openSettingsModal, resetImportConfirm } from './settings.js';
+import { applyPersistedUi, chooseImportFile, closeSettingsModal, confirmImportData, exportAllData, onImportFileChosen, onVolumeCommit, onVolumeInput, openSettingsModal, resetImportConfirm } from './settings.js';
 import { applySavedSidebarWidth } from './sidebar.js';
 import { closeSearchModal, initSearch, openSearchModal } from './search.js';
 import { setStatsRange, updateStatsRangeUI } from './stats.js';
@@ -66,6 +66,8 @@ function bind() {
   $('#settings-done').addEventListener('click', () => closeSettingsModal(true));
   $('#alarm-volume').addEventListener('input', (e) => onVolumeInput('alarm', e.target.value));
   $('#achievement-volume').addEventListener('input', (e) => onVolumeInput('ach', e.target.value));
+  $('#alarm-volume').addEventListener('change', () => onVolumeCommit('alarm'));
+  $('#achievement-volume').addEventListener('change', () => onVolumeCommit('ach'));
   $('#alarm-volume-try').addEventListener('click', previewAlarmChime);
   $('#achievement-volume-try').addEventListener('click', () => playAchievementSfx(false, true));
   // 设置浮层 · 数据：导出全部数据 / 导入恢复（选中文件 → 摘要确认 → 整库替换 → 刷新界面）
