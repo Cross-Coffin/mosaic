@@ -33,8 +33,8 @@ function renderGoals() {
         <span class="chk" data-ms="${m.id}" data-goal="${g.id}" role="checkbox" tabindex="0" aria-checked="${m.done}" aria-label="标记里程碑：${escapeHtml(m.title)}"></span>
         <button type="button" class="ms-open" data-edit-ms="${m.id}" data-goal="${g.id}" title="点击编辑里程碑" aria-label="编辑里程碑：${escapeHtml(m.title)}">
           <span class="ms-title">${escapeHtml(m.title)}</span>
-          ${m.done ? `<span class="ms-trophy" title="${m.doneAt ? '达成于 ' + String(m.doneAt).slice(0, 10) : '已达成'}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-trophy-pixel"/></svg></span>` : ''}
-          <span class="ms-due">${m.due ? '截止 ' + m.due : ''}</span>
+          ${m.done ? `<span class="ms-trophy" title="${m.doneAt ? '达成于 ' + escapeHtml(String(m.doneAt).slice(0, 10)) : '已达成'}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-trophy-pixel"/></svg></span>` : ''}
+          <span class="ms-due">${m.due ? '截止 ' + escapeHtml(m.due) : ''}</span>
         </button>
       </div>`).join('');
     // 奖杯架：达成的里程碑每座一座小金杯，最多摆 5 座，其余折成 +N
@@ -42,7 +42,7 @@ function renderGoals() {
       ? `<div class="goal-trophies" role="img" aria-label="已点亮 ${done} 座里程碑奖杯">${Array.from({ length: Math.min(done, 5) }, () => '<span class="goal-trophy" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ico-trophy-pixel"/></svg></span>').join('')}${done > 5 ? `<span class="goal-trophy-more" aria-hidden="true">+${done - 5}</span>` : ''}</div>`
       : '';
     const meta = (g.deadline || g.description)
-      ? `<div class="goal-meta">${g.deadline ? `<span class="goal-deadline ${over ? 'over' : ''}"><span class="deadline-tile" aria-hidden="true"></span>截止 ${g.deadline}${over ? ' · 已逾期' : ''}</span>` : ''}${g.description ? `<span class="goal-desc">${escapeHtml(g.description)}</span>` : ''}</div>`
+      ? `<div class="goal-meta">${g.deadline ? `<span class="goal-deadline ${over ? 'over' : ''}"><span class="deadline-tile" aria-hidden="true"></span>截止 ${escapeHtml(g.deadline)}${over ? ' · 已逾期' : ''}</span>` : ''}${g.description ? `<span class="goal-desc">${escapeHtml(g.description)}</span>` : ''}</div>`
       : '';
     return `
       <div class="goal-card ${tone}${complete ? ' complete' : ''}${ready ? ' ready' : ''}" style="--pct:${pct}">
