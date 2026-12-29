@@ -36,6 +36,15 @@ function validateImportData(d) {
       return '备份里的情绪记录不完整（需要 id / date / mood）';
     }
   }
+  if (d.trash !== undefined) {
+    if (!Array.isArray(d.trash)) return '备份里的 trash 必须是列表';
+    for (const it of d.trash) {
+      if (!isPlainObject(it) || typeof it.id !== 'string' || typeof it.type !== 'string' || !isPlainObject(it.data)) {
+        return '备份里的回收站记录不完整（需要 id / type / data）';
+      }
+      if (!['event', 'goal', 'mood'].includes(it.type)) return '备份里的回收站记录类型不合法';
+    }
+  }
   return null;
 }
 
@@ -45,6 +54,7 @@ function currentData() {
     goals: store.goals,
     moods: store.moods,
     settings: store.settings,
+    trash: store.trash,
   };
 }
 
@@ -99,7 +109,8 @@ module.exports = async function handleBackup({ method, id, req, res }) {
       store.goals = next.goals;
       store.moods = next.moods;
       store.settings = next.settings;
-      for (const name of ['events', 'goals', 'moods', 'settings']) persist(name);
+      store.trash = next.trash;
+      for (const name of ['events', 'goals', 'moods', 'settings', 'trash']) persist(name);
       writeMeta();
     } catch (e) {
       // 尽力回滚到导入前的内存与文件
@@ -107,7 +118,8 @@ module.exports = async function handleBackup({ method, id, req, res }) {
       store.goals = previous.goals;
       store.moods = previous.moods;
       store.settings = previous.settings;
-      for (const name of ['events', 'goals', 'moods', 'settings']) {
+      store.trash = previous.trash;
+      for (const name of ['events', 'goals', 'moods', 'settings', 'trash']) {
         try { persist(name); } catch (_) { /* 回滚也失败时保留快照供人工恢复 */ }
       }
       return sendJson(res, 500, { error: `导入失败：${e.message}。导入前数据已保存在 data/backups/${backupName}` });
@@ -115,7 +127,7 @@ module.exports = async function handleBackup({ method, id, req, res }) {
 
     return sendJson(res, 200, {
       ok: true,
-      imported: { events: next.events.length, goals: next.goals.length, moods: next.moods.length },
+      imported: { events: next.events.length, goals: next.goals.length, moods: next.moods.length, trash: next.trash.length },
       schemaVersion: SCHEMA_VERSION,
       preImportBackup: backupName,
     });

@@ -3,6 +3,7 @@
 
 const { store, persist, uid, now } = require('../store');
 const { sendJson, readBody } = require('../http');
+const { moveToTrash } = require('./trash');
 
 module.exports = async function handleGoals({ method, id, sub, subId, req, res }) {
   if (method === 'GET' && !id) return sendJson(res, 200, store.goals);
@@ -47,15 +48,17 @@ module.exports = async function handleGoals({ method, id, sub, subId, req, res }
   }
 
   if (id && method === 'DELETE' && !sub) {
-    const before = store.goals.length;
-    store.goals = store.goals.filter((g) => g.id !== id);
-    if (store.goals.length === before) return sendJson(res, 404, { error: '目标不存在' });
+    const idx = store.goals.findIndex((g) => g.id === id);
+    if (idx < 0) return sendJson(res, 404, { error: '目标不存在' });
+    const item = moveToTrash('goal', store.goals[idx]);
+    store.goals.splice(idx, 1);
     persist('goals');
+    persist('trash');
     if (Array.isArray(store.settings.hallFeatured) && store.settings.hallFeatured.includes(id)) {
       store.settings.hallFeatured = store.settings.hallFeatured.filter((x) => x !== id);
       persist('settings');
     }
-    return sendJson(res, 200, { ok: true });
+    return sendJson(res, 200, { ok: true, trashId: item.id });
   }
 
   // 最后一步「达成目标」：里程碑只是阶段性结果，确认达成后才把目标本身标为完成（100%）

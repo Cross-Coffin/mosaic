@@ -1,4 +1,4 @@
-// Mosaic · 事件弹窗里的闹钟提醒表单（单轨 / 跨天双轨）与提醒徽标
+﻿// Mosaic · 事件弹窗里的闹钟提醒表单（单轨 / 跨天双轨）与提醒徽标
 import { REMINDER_LEAD_DEFAULT, REMINDER_LEAD_MAX, clampLeadMin, escapeHtml, formatLeadCn, formatLeadShort } from '../shared/util.js';
 import { $, $$, REMINDER_LEAD_PRESETS, isMultiDayEvent, pad } from './core.js';
 
@@ -21,6 +21,7 @@ function singleTrackStatusText(status, nextAt, plannedMs) {
   if (Number.isFinite(plannedMs) && status !== 'stopped') return `计划 ${fmtFireLabel(plannedMs)} 提醒`;
   if (status === 'stopped') return '本次已停止';
   if (status === 'expired') return '提醒时刻已过';
+  if (status === 'missed') return '已错过提醒';
   return '';
 }
 

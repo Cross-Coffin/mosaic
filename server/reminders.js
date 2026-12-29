@@ -9,6 +9,9 @@ const REMINDER_LEAD_MAX_MIN = 72 * 60;
 const REMINDER_LEAD_DEFAULT_MIN = 10;
 const SNOOZE_DEFAULT_MIN = 10;
 const SNOOZE_MAX_MIN = 24 * 60;
+// 到点超过这个窗口仍未响（电脑休眠、应用关闭后重开）的提醒记为 missed，不补弹轰炸
+const REMINDER_MISS_GRACE_MIN = 10;
+const REMINDER_MISS_GRACE_MS = REMINDER_MISS_GRACE_MIN * 60 * 1000;
 
 function clampReminderLead(v, fallback) {
   const fb = Number.isFinite(Number(fallback)) ? Math.min(REMINDER_LEAD_MAX_MIN, Math.max(0, Math.round(Number(fallback)))) : REMINDER_LEAD_DEFAULT_MIN;
@@ -147,8 +150,8 @@ function reminderPayload(ev) {
 }
 
 // 把到点的 scheduled 提醒推进为 ringing（持久化，刷新页面也不会丢），返回当前在响与即将到来的提醒。
-function collectReminders() {
-  const nowMs = Date.now();
+function collectReminders(nowMs = Date.now()) {
+  const graceMs = REMINDER_MISS_GRACE_MS;
   let changed = false;
   const active = [];
   const upcoming = [];
@@ -165,6 +168,12 @@ function collectReminders() {
         }
         if (t.enabled && !ev.completed && (t.status === 'scheduled' || !t.status) &&
             t.nextAt != null && Number(t.nextAt) <= nowMs) {
+          if (nowMs - Number(t.nextAt) > graceMs) {
+            t.status = 'missed';
+            t.nextAt = null;
+            changed = true;
+            continue;
+          }
           t.status = 'ringing';
           t.lastFiredAt = nowMs;
           t.count = (t.count || 0) + 1;
@@ -184,6 +193,12 @@ function collectReminders() {
       }
       if (ev.reminderEnabled && !ev.completed && (ev.reminderStatus === 'scheduled' || !ev.reminderStatus) &&
           ev.reminderNextAt != null && Number(ev.reminderNextAt) <= nowMs) {
+        if (nowMs - Number(ev.reminderNextAt) > graceMs) {
+          ev.reminderStatus = 'missed';
+          ev.reminderNextAt = null;
+          changed = true;
+          continue;
+        }
         ev.reminderStatus = 'ringing';
         ev.reminderLastFiredAt = nowMs;
         ev.reminderCount = (ev.reminderCount || 0) + 1;
@@ -214,6 +229,7 @@ function collectReminders() {
       defaultLead: REMINDER_LEAD_DEFAULT_MIN,
       snoozeDefault: SNOOZE_DEFAULT_MIN,
       snoozeMax: SNOOZE_MAX_MIN,
+      missGraceMin: REMINDER_MISS_GRACE_MIN,
     },
     active,
     upcoming: upcomingTop,
@@ -222,7 +238,7 @@ function collectReminders() {
 }
 
 module.exports = {
-  REMINDER_LEAD_MAX_MIN, REMINDER_LEAD_DEFAULT_MIN, SNOOZE_DEFAULT_MIN, SNOOZE_MAX_MIN, TRACK_DEFAULT_LEAD,
+  REMINDER_LEAD_MAX_MIN, REMINDER_LEAD_DEFAULT_MIN, SNOOZE_DEFAULT_MIN, SNOOZE_MAX_MIN, TRACK_DEFAULT_LEAD, REMINDER_MISS_GRACE_MIN,
   clampReminderLead, normalizeSnoozePref, initialTrackFields, buildReminderTracks, trackPayload,
   initialReminderFields, reminderPayload, collectReminders,
 };

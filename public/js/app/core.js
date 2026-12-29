@@ -15,6 +15,8 @@ const state = {
   editingGoalId: null,
   editingMilestone: null, // { goalId, milestoneId }
   conflictCache: [], // 当前编辑事件与现有事件的冲突
+  statsDays: 30, // 统计时间范围：7 / 30 / 90 / 0(全部)
+  trashItems: [],
 };
 
 const MOODS = [
@@ -42,6 +44,17 @@ const REMINDER_LEAD_PRESETS = [0, 5, 10, 30, 60, 120, 1440, 4320];
 const $ = (sel) => document.querySelector(sel);
 
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+// 界面偏好（音量 / 侧栏宽度 / 上次事件类型）写入 settings.ui（JSON 数据），localStorage 只作首屏缓存
+async function saveUiPref(patch) {
+  const ui = Object.assign({}, (state.settings && state.settings.ui) || {}, patch);
+  state.settings = Object.assign({}, state.settings, { ui });
+  try {
+    const saved = await api('PUT', '/settings', { ui });
+    state.settings = Object.assign({}, state.settings, saved);
+  } catch (_) { /* 数据被锁定等情况下静默失败，localStorage 缓存仍生效 */ }
+  return ui;
+}
 
 async function api(method, path, body) {
   const opt = { method, headers: {} };
@@ -114,4 +127,4 @@ function emptyState(text) {
   return `<div class="empty-state">${mosaicTiles()}<span class="empty-text">${text}</span></div>`;
 }
 
-export { state, MOODS, EXTRA_MOODS, OTHER_MOOD, REMINDER_LEAD_PRESETS, $, $$, api, toast, pad, fmtDate, todayStr, eventStartDay, eventEndDay, isMultiDayEvent, eventOnDate, isDeferredOn, dayDiff, fmtDateCn, fmtStamp, weekDayCn, mosaicTiles, emptyState };
+export { state, MOODS, EXTRA_MOODS, OTHER_MOOD, REMINDER_LEAD_PRESETS, $, $$, api, toast, pad, fmtDate, todayStr, eventStartDay, eventEndDay, isMultiDayEvent, eventOnDate, isDeferredOn, dayDiff, fmtDateCn, fmtStamp, weekDayCn, mosaicTiles, emptyState, saveUiPref };

@@ -39,6 +39,16 @@
         </button>
       </nav>
       <div class="sidebar-foot">
+        <div class="sidebar-tools">
+          <button type="button" class="sidebar-settings sidebar-tool" id="btn-open-search" aria-haspopup="dialog" title="搜索（Ctrl+K）">
+            <span class="sidebar-settings-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4.2-4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+            <span class="sidebar-settings-text"><span class="sidebar-settings-label">搜索</span><span class="sidebar-settings-en">SEARCH</span></span>
+          </button>
+          <button type="button" class="sidebar-settings sidebar-tool" id="btn-open-trash" aria-haspopup="dialog" title="回收站">
+            <span class="sidebar-settings-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ico-trash-pixel"/></svg></span>
+            <span class="sidebar-settings-text"><span class="sidebar-settings-label">回收站</span><span class="sidebar-settings-en">TRASH</span></span>
+          </button>
+        </div>
         <button type="button" class="sidebar-settings" id="btn-open-settings" aria-haspopup="dialog" title="设置">
           <span class="sidebar-settings-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ico-settings"/></svg></span>
           <span class="sidebar-settings-text"><span class="sidebar-settings-label">设置</span><span class="sidebar-settings-en">SETTINGS</span></span>
@@ -222,10 +232,32 @@
             </div>
           </div>
           <div class="view-tools">
+            <div class="stats-range" role="group" aria-label="统计时间范围">
+              <button type="button" class="range-btn" data-stats-days="7">近 7 天</button>
+              <button type="button" class="range-btn is-active" data-stats-days="30" aria-pressed="true">近 30 天</button>
+              <button type="button" class="range-btn" data-stats-days="90">近 90 天</button>
+              <button type="button" class="range-btn" data-stats-days="0">全部</button>
+            </div>
             <span class="view-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
           </div>
         </header>
         <div class="stat-cards" id="stat-cards"></div>
+        <div class="stat-panels stat-panels-extra">
+          <div class="stat-panel">
+            <div class="panel-head">
+              <h2>每日完成趋势</h2>
+              <span class="panel-en">DAILY RHYTHM</span>
+            </div>
+            <div id="stat-trend" class="trend-chart"></div>
+          </div>
+          <div class="stat-panel">
+            <div class="panel-head">
+              <h2>情绪与完成率</h2>
+              <span class="panel-en">MOOD × DONE</span>
+            </div>
+            <div id="stat-mood-correlation" class="mood-corr"></div>
+          </div>
+        </div>
         <div class="stat-panels">
           <div class="stat-panel">
             <div class="panel-head">
@@ -636,6 +668,58 @@
         <div class="modal-actions">
           <button type="button" class="btn ghost" id="delete-confirm-cancel">取消</button>
           <button type="button" class="btn del-confirm-btn" id="delete-confirm-confirm">确认删除</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全局搜索浮层 -->
+  <div class="modal-backdrop" id="search-modal" hidden>
+    <div class="modal modal-search" role="dialog" aria-modal="true" aria-labelledby="search-title">
+      <div class="modal-head">
+        <div class="modal-heading">
+          <div class="modal-heading-text">
+            <div class="view-kicker"><span class="kicker-index">07</span><span class="kicker-line"></span><span class="kicker-en">SEARCH</span></div>
+            <h3 id="search-title">搜索</h3>
+          </div>
+        </div>
+        <div class="modal-tools">
+          <button type="button" class="modal-close" id="search-close" aria-label="关闭" title="关闭">×</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <label class="search-field">
+          <span class="search-field-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4.2-4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+          <input type="search" id="search-input" placeholder="搜索日程、目标、里程碑、情绪" autocomplete="off" aria-label="搜索关键词">
+        </label>
+        <div class="search-hint" id="search-hint">输入关键词开始搜索</div>
+        <div class="search-results" id="search-results"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 回收站浮层 -->
+  <div class="modal-backdrop" id="trash-modal" hidden>
+    <div class="modal modal-trash" role="dialog" aria-modal="true" aria-labelledby="trash-title">
+      <div class="modal-head">
+        <div class="modal-heading">
+          <div class="modal-heading-text">
+            <div class="view-kicker"><span class="kicker-index">08</span><span class="kicker-line"></span><span class="kicker-en">TRASH</span></div>
+            <h3 id="trash-title">回收站</h3>
+          </div>
+        </div>
+        <div class="modal-tools">
+          <button type="button" class="modal-close" id="trash-close" aria-label="关闭" title="关闭">×</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="trash-hint" id="trash-hint">删除的日程、目标和情绪会在这里保留 30 天，可随时恢复。</div>
+        <div class="trash-list" id="trash-list"></div>
+      </div>
+      <div class="modal-foot">
+        <div class="modal-actions">
+          <button type="button" class="btn ghost" id="trash-empty-all">清空回收站</button>
+          <button type="button" class="btn primary" id="trash-done">完成</button>
         </div>
       </div>
     </div>

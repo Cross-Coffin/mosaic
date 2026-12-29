@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { makeTempDataDir, freshStore, rmDir } = require('./helpers');
 
-test('首次启动：创建数据文件与 meta.json（schemaVersion=1），缺省设置补齐', () => {
+test('首次启动：创建数据文件与 meta.json（schemaVersion=2），缺省设置补齐', () => {
   const dir = makeTempDataDir();
   try {
     const s = freshStore(dir);
@@ -14,9 +14,11 @@ test('首次启动：创建数据文件与 meta.json（schemaVersion=1），缺�
     assert.deepEqual(s.store.goals, []);
     assert.deepEqual(s.store.moods, []);
     assert.equal(s.store.settings.weekStart, 1);
-    assert.equal(s.readSchemaVersion(), 1);
+    assert.deepEqual(s.store.trash, []);
+    assert.equal(s.store.settings.ui.sidebarWidth, null);
+    assert.equal(s.readSchemaVersion(), 2);
     const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'));
-    assert.equal(meta.schemaVersion, 1);
+    assert.equal(meta.schemaVersion, 2);
     assert.ok(fs.existsSync(path.join(dir, 'events.json')));
     assert.equal(s.getDataHealth().locked.length, 0);
   } finally {
@@ -96,7 +98,7 @@ test('损坏文件被隔离并持久锁定；重启后仍拒写；清除锁定�
   }
 });
 
-test('旧数据（无 meta.json）启动时迁移到 v1，原文件保留在 .bak', () => {
+test('旧数据（无 meta.json）启动时迁移到当前版本，原文件保留在 .bak', () => {
   const dir = makeTempDataDir();
   try {
     fs.writeFileSync(path.join(dir, 'events.json'), JSON.stringify([
@@ -105,7 +107,8 @@ test('旧数据（无 meta.json）启动时迁移到 v1，原文件保留在 .ba
     fs.writeFileSync(path.join(dir, 'goals.json'), JSON.stringify([{ id: 'g1', title: '旧目标' }]));
     fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ userName: '阿玛', weekStart: 0, hallFeatured: 'oops' }));
     const s = freshStore(dir);
-    assert.equal(s.readSchemaVersion(), 1);
+    assert.equal(s.readSchemaVersion(), 2);
+    assert.deepEqual(s.store.trash, []);
     assert.equal(s.store.events[0].completed, false);
     assert.deepEqual(s.store.events[0].deferredDates, []);
     assert.equal(s.store.events[0].reminderTracks, null);
@@ -122,7 +125,7 @@ test('旧数据（无 meta.json）启动时迁移到 v1，原文件保留在 .ba
     assert.equal(disk[0].completed, false);
     // 再次启动不会重复迁移
     const s2 = freshStore(dir);
-    assert.equal(s2.readSchemaVersion(), 1);
+    assert.equal(s2.readSchemaVersion(), 2);
     assert.equal(s2.store.events[0].title, '旧事件');
   } finally {
     rmDir(dir);
@@ -138,6 +141,8 @@ test('migrateData：从 v0 到当前版本，补缺省并忽略非法结构', ()
     assert.deepEqual(out.moods, []);
     assert.equal(out.settings.weekStart, 1);
     assert.equal(out.settings.userName, '我');
+    assert.deepEqual(out.trash, []);
+    assert.deepEqual(out.settings.ui, { alarmVolume: null, achievementVolume: null, sidebarWidth: null, lastEventType: null });
   } finally {
     rmDir(dir);
   }

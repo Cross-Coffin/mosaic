@@ -19,13 +19,22 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
 const BACKUP_KEEP_DAYS = 14;
 const PRE_IMPORT_KEEP = 10;
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
+const TRASH_RETENTION_DAYS = 30;
 
 const FILES = {
   events: 'events.json',
   goals: 'goals.json',
   moods: 'moods.json',
   settings: 'settings.json',
+  trash: 'trash.json',
+};
+
+const DEFAULT_UI = {
+  alarmVolume: null, // 0–100；null 表示沿用旧版 localStorage 或默认值
+  achievementVolume: null,
+  sidebarWidth: null,
+  lastEventType: null,
 };
 
 const DEFAULT_SETTINGS = {
@@ -34,6 +43,7 @@ const DEFAULT_SETTINGS = {
   workStart: '09:00',
   workEnd: '18:00',
   hallFeatured: [], // 统计页陈列馆自选展示的 4 座目标 id；空数组表示自动取最近收录的 4 座
+  ui: Object.assign({}, DEFAULT_UI),
 };
 
 function ensureDataDir() {
@@ -234,6 +244,13 @@ const MIGRATIONS = {
     if (!Array.isArray(data.settings.hallFeatured)) data.settings.hallFeatured = [];
     return data;
   },
+  // v2：回收站 + 界面偏好（音量 / 侧栏宽度 / 上次事件类型）进入 settings.ui，不再只存在 localStorage
+  2(data) {
+    if (!Array.isArray(data.trash)) data.trash = [];
+    const ui = data.settings.ui && typeof data.settings.ui === 'object' && !Array.isArray(data.settings.ui) ? data.settings.ui : {};
+    data.settings.ui = Object.assign({}, DEFAULT_UI, ui);
+    return data;
+  },
 };
 
 function migrateData(data, fromVersion) {
@@ -241,6 +258,7 @@ function migrateData(data, fromVersion) {
     events: Array.isArray(data && data.events) ? data.events : [],
     goals: Array.isArray(data && data.goals) ? data.goals : [],
     moods: Array.isArray(data && data.moods) ? data.moods : [],
+    trash: Array.isArray(data && data.trash) ? data.trash : [],
     settings: Object.assign({}, DEFAULT_SETTINGS,
       data && data.settings && typeof data.settings === 'object' && !Array.isArray(data.settings) ? data.settings : {}),
   };
@@ -278,6 +296,7 @@ const store = {
   goals: loadJson(path.join(DATA_DIR, FILES.goals), []),
   moods: loadJson(path.join(DATA_DIR, FILES.moods), []),
   settings: Object.assign({}, DEFAULT_SETTINGS, loadJson(path.join(DATA_DIR, FILES.settings), {})),
+  trash: loadJson(path.join(DATA_DIR, FILES.trash), []),
 };
 
 function persist(name) {
@@ -332,6 +351,7 @@ function snapshotBeforeImport() {
       goals: store.goals,
       moods: store.moods,
       settings: store.settings,
+      trash: store.trash,
     },
   };
   fs.writeFileSync(file, JSON.stringify(bundle, null, 2), 'utf8');
@@ -357,7 +377,7 @@ function now() {
 module.exports = {
   ROOT, DATA_DIR, PUBLIC_DIR, BACKUP_DIR,
   FILES, DEFAULT_SETTINGS,
-  SCHEMA_VERSION, MIGRATIONS, BACKUP_KEEP_DAYS,
+  SCHEMA_VERSION, MIGRATIONS, BACKUP_KEEP_DAYS, TRASH_RETENTION_DAYS,
   ensureDataDir, loadJson, saveJson,
   store, persist, uid, now,
   migrateData, readSchemaVersion, writeMeta,

@@ -1,4 +1,4 @@
-// 端到端 API 测试：起真实 HTTP 服务（临时数据目录），验证 CRUD 基线 + 导出/导入恢复
+﻿// 端到端 API 测试：起真实 HTTP 服务（临时数据目录），验证 CRUD 基线 + 导出/导入恢复
 'use strict';
 
 const test = require('node:test');
@@ -72,7 +72,7 @@ test('导出：GET /api/backup 返回完整备份包，含 format / schemaVersio
   const res = await api('GET', '/backup');
   assert.equal(res.status, 200);
   assert.equal(res.data.format, 'mosaic-backup');
-  assert.equal(res.data.schemaVersion, 1);
+  assert.equal(res.data.schemaVersion, 2);
   assert.equal(typeof res.data.exportedAt, 'string');
   assert.ok(!Number.isNaN(Date.parse(res.data.exportedAt)));
   assert.deepEqual(res.data.warnings, []);
@@ -121,7 +121,7 @@ test('导入恢复：校验失败不改数据；合法备份整库替换并保�
   r = await api('POST', '/backup', { format: 'mosaic-backup', schemaVersion: 1, data: changed });
   assert.equal(r.status, 200);
   assert.equal(r.data.ok, true);
-  assert.deepEqual(r.data.imported, { events: 0, goals: 0, moods: 1 });
+  assert.deepEqual(r.data.imported, { events: 0, goals: 0, moods: 1, trash: 0 });
   assert.equal((await api('GET', '/events')).data.length, 0);
   assert.equal((await api('GET', '/settings')).data.userName, '被改过');
 
@@ -147,7 +147,7 @@ test('导入恢复：校验失败不改数据；合法备份整库替换并保�
     },
   });
   assert.equal(r.status, 200);
-  assert.equal(r.data.schemaVersion, 1);
+  assert.equal(r.data.schemaVersion, 2);
   const evs = (await api('GET', '/events')).data;
   assert.equal(evs.length, 1);
   assert.equal(evs[0].completed, false);

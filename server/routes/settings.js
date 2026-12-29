@@ -4,11 +4,29 @@
 const { store, persist } = require('../store');
 const { sendJson, readBody } = require('../http');
 
+// 界面偏好：只接受已知字段与合法范围，未知/非法值丢弃，缺省字段用默认值补齐
+const DEFAULT_UI = { alarmVolume: null, achievementVolume: null, sidebarWidth: null, lastEventType: null };
+function sanitizeUi(raw, base) {
+  const out = Object.assign({}, DEFAULT_UI, base && typeof base === 'object' ? base : {});
+  if (!raw || typeof raw !== 'object') return out;
+  for (const k of ['alarmVolume', 'achievementVolume']) {
+    // 音量为 0–100 的百分比整数（与 localStorage 缓存同单位）
+    if (raw[k] === null || (typeof raw[k] === 'number' && raw[k] >= 0 && raw[k] <= 100)) out[k] = Math.round(raw[k]);
+  }
+  if (raw.sidebarWidth === null || (typeof raw.sidebarWidth === 'number' && raw.sidebarWidth >= 180 && raw.sidebarWidth <= 600)) {
+    out.sidebarWidth = raw.sidebarWidth === null ? null : Math.round(raw.sidebarWidth);
+  }
+  if (raw.lastEventType === null || typeof raw.lastEventType === 'string') out.lastEventType = raw.lastEventType;
+  return out;
+}
+
 module.exports = async function handleSettings({ method, req, res }) {
   if (method === 'GET') return sendJson(res, 200, store.settings);
   if (method === 'PUT') {
     const b = await readBody(req);
+    const prevUi = store.settings.ui;
     store.settings = Object.assign({}, store.settings, b || {});
+    store.settings.ui = sanitizeUi(b && b.ui, prevUi);
     if (b && Object.prototype.hasOwnProperty.call(b, 'hallFeatured')) {
       const raw = Array.isArray(b.hallFeatured) ? b.hallFeatured : [];
       const ids = [];
@@ -25,3 +43,6 @@ module.exports = async function handleSettings({ method, req, res }) {
   }
   return false;
 };
+
+module.exports.sanitizeUi = sanitizeUi;
+module.exports.DEFAULT_UI = DEFAULT_UI;

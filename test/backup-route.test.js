@@ -1,4 +1,4 @@
-// 备份路由单元测试：验证「损坏隔离 → 导出 → 导入恢复 → 解锁」这条恢复通道
+﻿// 备份路由单元测试：验证「损坏隔离 → 导出 → 导入恢复 → 解锁」这条恢复通道
 'use strict';
 
 const test = require('node:test');
@@ -39,7 +39,7 @@ test('GET /api/backup 导出当前数据，并带 warnings 说明隔离状态', 
   const r = await call('GET');
   assert.equal(r.status, 200);
   assert.equal(r.body.format, 'mosaic-backup');
-  assert.equal(r.body.schemaVersion, 1);
+  assert.equal(r.body.schemaVersion, 2);
   assert.equal(r.body.warnings.length, 1);
   assert.match(r.body.warnings[0], /events\.json/);
   assert.deepEqual(r.body.data.events, []);
@@ -66,7 +66,7 @@ test('POST /api/backup 合法备份：清除锁定、恢复数据、写入磁盘
   const r = await call('POST', bundle);
   assert.equal(r.status, 200);
   assert.equal(r.body.ok, true);
-  assert.deepEqual(r.body.imported, { events: 1, goals: 1, moods: 0 });
+  assert.deepEqual(r.body.imported, { events: 1, goals: 1, moods: 0, trash: 0 });
   assert.ok(/^pre-import-/.test(r.body.preImportBackup));
 
   // 锁定解除、数据恢复、落盘

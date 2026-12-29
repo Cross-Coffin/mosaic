@@ -1,5 +1,5 @@
 // Mosaic · 侧边栏宽度调节手柄
-import { $ } from './core.js';
+import { $, state, saveUiPref } from './core.js';
 
 const SIDEBAR_WIDTH_KEY = 'mosaic.sidebarWidth';
 
@@ -27,16 +27,24 @@ function applySidebarWidth(width, persist) {
   if (tip) tip.textContent = next + ' px';
   if (persist) {
     try { localStorage.setItem(SIDEBAR_WIDTH_KEY, String(next)); } catch (_) {}
+    saveUiPref({ sidebarWidth: next });
   }
   return next;
+}
+
+function applySavedSidebarWidth() {
+  const saved = Number(state.settings && state.settings.ui && state.settings.ui.sidebarWidth);
+  if (Number.isFinite(saved) && saved > 0) applySidebarWidth(saved, false);
 }
 
 function initSidebarResize() {
   const resizer = $('#sidebar-resizer');
   if (!resizer) return;
 
-  let saved = NaN;
-  try { saved = Number(localStorage.getItem(SIDEBAR_WIDTH_KEY)); } catch (_) {}
+  let saved = Number(state.settings && state.settings.ui && state.settings.ui.sidebarWidth);
+  if (!Number.isFinite(saved) || saved <= 0) {
+    try { saved = Number(localStorage.getItem(SIDEBAR_WIDTH_KEY)); } catch (_) {}
+  }
   applySidebarWidth(Number.isFinite(saved) && saved > 0 ? saved : SIDEBAR_DEFAULT, false);
 
   let drag = null;
@@ -102,4 +110,4 @@ function initSidebarResize() {
   });
 }
 
-export { SIDEBAR_WIDTH_KEY, SIDEBAR_MIN, SIDEBAR_MAX, SIDEBAR_DEFAULT, clampSidebarWidth, applySidebarWidth, initSidebarResize };
+export { SIDEBAR_WIDTH_KEY, SIDEBAR_MIN, SIDEBAR_MAX, SIDEBAR_DEFAULT, clampSidebarWidth, applySidebarWidth, applySavedSidebarWidth, initSidebarResize };
