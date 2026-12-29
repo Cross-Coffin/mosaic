@@ -317,9 +317,11 @@ function bind() {
     if (complete) {
       const ev = state.events.find((x) => x.id === complete.dataset.complete);
       if (ev) {
-        await api('PATCH', `/events/${ev.id}/complete`, { completed: !ev.completed });
-        await refresh();
-        checkReminders();
+        try {
+          await api('PATCH', `/events/${ev.id}/complete`, { completed: !ev.completed });
+          await refresh();
+          checkReminders();
+        } catch (err) { toast(err.message || '操作失败，请再试一次'); }
       }
       return;
     }
@@ -398,7 +400,7 @@ function bind() {
 
   // 里程碑输入回车添加
   document.addEventListener('keydown', async (e) => {
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-edit][role="button"], [data-ms][role="checkbox"], [data-defer][role="button"]')) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-edit][role="button"], [data-ms][role="checkbox"], [data-complete][role="checkbox"], [data-defer][role="button"]')) {
       e.preventDefault();
       e.target.click();
       return;
