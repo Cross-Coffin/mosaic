@@ -3,7 +3,7 @@ import { TYPE_LABEL, escapeHtml } from '../shared/util.js';
 import { checkReminders } from './alarm-layer.js';
 import { refresh } from './bind.js';
 import { closeCalDayPop } from './calendar.js';
-import { $, api, pad, state, toast, todayStr, saveUiPref } from './core.js';
+import { $, api, fmtDate, pad, state, toast, todayStr, saveUiPref } from './core.js';
 import { getTrackLeadMinutes, initEventReminderFields, isMultiDayForm, isTrackEnabled } from './reminder-form.js';
 import { closeMosaicSelects, syncMosaicSelect } from './select.js';
 
@@ -74,18 +74,23 @@ function openEventModal(dateStr, eventId) {
   refreshEventMoreSummary();
   setEventMoreOpen(!!ev && eventMoreSummary().length > 0);
 
-  // 默认时间
+  // 默认时间：开始取「下一个整点且不早于 now+30min」，结束 = 开始 + 1h（跨天由 Date 进位）
   const baseDate = dateStr || todayStr();
   if (ev) {
     $('#ev-start').value = ev.start.slice(0, 16);
     $('#ev-end').value = ev.end.slice(0, 16);
   } else {
-    const now = new Date();
-    const h = now.getHours();
-    const startH = pad(h);
-    const endH = pad(h + 1);
-    $('#ev-start').value = `${baseDate}T${startH}:00`;
-    $('#ev-end').value = `${baseDate}T${endH}:00`;
+    let start;
+    if (baseDate === todayStr()) {
+      // 向上取整到整点（不早于 now+30min），跨午夜自然落到次日 00:00 / 01:00
+      start = new Date(Math.ceil((Date.now() + 30 * 60000) / 3600000) * 3600000);
+    } else {
+      const [y, m, d] = baseDate.split('-').map(Number);
+      start = new Date(y, m - 1, d, 9, 0, 0, 0);
+    }
+    const end = new Date(start.getTime() + 60 * 60 * 1000);
+    $('#ev-start').value = `${fmtDate(start)}T${pad(start.getHours())}:${pad(start.getMinutes())}`;
+    $('#ev-end').value = `${fmtDate(end)}T${pad(end.getHours())}:${pad(end.getMinutes())}`;
   }
 
   initEventReminderFields(ev);
