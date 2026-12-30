@@ -1,27 +1,23 @@
-/* Mosaic · 重复日程：事件弹窗里的重复设置 + 今日调整条 */
-.ev-repeat {
-  margin-top: 2px; border-radius: 12px; padding: 10px 13px;
-  background: linear-gradient(180deg, #f7f9ff, #f4f6fd);
-  border: 1px solid rgba(108, 92, 231, 0.22);
-}
-.ev-repeat-row { display: flex; align-items: center; gap: 8px; }
-.ev-repeat-row label { margin: 0; flex: none; font-size: 12px; font-weight: 700; color: var(--text); }
-.ev-repeat-row select { flex: 0 0 112px; }
-.ev-repeat-row input[type="date"] { flex: 1; min-width: 0; }
-.ev-repeat-weekdays { display: flex; gap: 5px; margin-top: 8px; }
+/* Mosaic · 重复日程：事件弹窗里的重复字段（与「开始 / 结束」同款两列）+ 今日调整条 */
+.ev-repeat { margin-top: 0; }
+/* 未选重复时截止日列只占位不显示，让「重复」保持半栏宽、不与整行输入抢视线 */
+.ev-repeat-until.is-off { visibility: hidden; pointer-events: none; }
+.ev-repeat-weekdays { display: flex; align-items: center; gap: 6px; margin-top: -6px; margin-bottom: 10px; }
 .ev-repeat-weekdays[hidden] { display: none; }
 .ev-repeat-weekdays button {
-  flex: 1; padding: 6px 0; border-radius: 8px; border: 1px solid #e2e6f5; background: #fff;
-  color: #5b6172; font-size: 12px; font-weight: 600; cursor: pointer;
-  transition: background .14s, border-color .14s, color .14s;
+  width: 34px; height: 32px; flex: none; padding: 0; display: grid; place-items: center;
+  border-radius: 8px; border: 1px solid #e2e5ef; background: #fbfcff;
+  color: #5b6172; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  transition: background .14s, border-color .14s, color .14s, box-shadow .14s;
 }
-.ev-repeat-weekdays button:hover { border-color: rgba(108, 92, 231, 0.5); }
+.ev-repeat-weekdays button:hover { border-color: rgba(255, 159, 67, 0.55); background: #fffaf4; color: #a85b00; }
 .ev-repeat-weekdays button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ev-repeat-weekdays button[aria-pressed="true"] {
-  background: linear-gradient(135deg, #ece8ff, #e2dcff); border-color: #8c7cf0; color: #4b3bc4;
+  background: linear-gradient(135deg, #fff0db, #ffe3c5); border-color: #ffa94d; color: #a85b00;
+  box-shadow: inset 0 0 0 1px rgba(255, 169, 77, 0.18), 0 2px 6px rgba(255, 169, 77, 0.16);
 }
-.ev-repeat-hint { margin-top: 6px; font-size: 11px; color: #8a90a3; }
+.ev-repeat-hint { margin-top: 6px; margin-bottom: 6px; font-size: 11.5px; color: #8a6b3f; line-height: 1.45; font-variant-numeric: tabular-nums; }
 .ev-repeat-hint:empty { display: none; }
-.ev-repeat-hint.warn { color: #c0563b; }
+.ev-repeat-hint.warn { color: #b26a00; font-weight: 600; }
 .tl-skip { color: #8a90a3; }
 .tl-adjust-bar .tl-def-chip { border-style: dashed; }
