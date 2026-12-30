@@ -2,7 +2,7 @@
 'use strict';
 
 const { store, persist, uid, now } = require('../store');
-const { todayStr, localTimeStr, timeFromIso, dateStrDaysAgo, sortMoods, validateMoodBody, LIMITS } = require('../dates');
+const { moodAnchor, dateStrDaysAgo, sortMoods, validateMoodBody, LIMITS } = require('../dates');
 const { sendJson, readBody } = require('../http');
 const { moveToTrash } = require('./trash');
 
@@ -14,26 +14,27 @@ module.exports = async function handleMoods({ method, id, url, req, res }) {
       const cutoff = dateStrDaysAgo(days);
       list = list.filter((m) => m.date >= cutoff);
     }
-    // 统一补齐 time 字段（旧数据无 time 时从 createdAt 推导）
-    return sendJson(res, 200, list.map((m) => ({ ...m, time: m.time || timeFromIso(m.createdAt) })));
+    // 统一时间锚点：date/time 一律按记录时刻 createdAt 输出（旧数据由迁移补齐）
+    return sendJson(res, 200, list.map((m) => ({ ...m, ...moodAnchor(m) })));
   }
 
   if (method === 'POST' && !id) {
     const b = await readBody(req);
     const problem = validateMoodBody(b);
     if (problem) return sendJson(res, 400, { error: problem });
-    const date = b.date || todayStr();
     const mood = b.mood;
     // 「其他」心情可选一个额外表情：只存短 id，文案与配色在前端 EXTRA_MOODS 里维护
     const extra = mood === 'other' ? String(b.extra || '').trim().slice(0, LIMITS.moodExtra) : '';
     // 一天可多次记录：每次新增一条（便签随笔），不覆盖
+    const createdAt = now();
+    const anchor = moodAnchor({ createdAt });
     const entry = {
       id: uid(),
-      date,
+      date: anchor.date,
       mood,
       note: (b.note || '').trim(),
-      time: localTimeStr(),
-      createdAt: now(),
+      time: anchor.time,
+      createdAt,
     };
     if (extra) entry.extra = extra;
     store.moods.push(entry);

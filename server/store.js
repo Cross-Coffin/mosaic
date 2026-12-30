@@ -19,7 +19,7 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
 const BACKUP_KEEP_DAYS = 14;
 const PRE_IMPORT_KEEP = 10;
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 const TRASH_RETENTION_DAYS = 30;
 
 const FILES = {
@@ -35,6 +35,8 @@ const DEFAULT_UI = {
   achievementVolume: null,
   sidebarWidth: null,
   lastEventType: null,
+  mosaicMode: 'art', // art=纯色艺术墙 / aligned=日期对齐墙
+  mosaicPoster: 'classic', // classic=经典海报 / annual=年度海报
 };
 
 const DEFAULT_SETTINGS = {
@@ -311,6 +313,24 @@ const MIGRATIONS = {
         ev.repeat = null;
       }
     }
+    return data;
+  },
+  // v6：统一时间锚点——心情 date/time 以 createdAt（记录时刻）为准；补齐 MOSAIC 视图偏好（幂等）
+  6(data) {
+    const { moodAnchor } = require('./dates');
+    for (const m of data.moods) {
+      if (!m || typeof m !== 'object') continue;
+      const anchor = moodAnchor(m);
+      m.date = anchor.date;
+      m.time = anchor.time;
+      if (!m.createdAt) {
+        const [y, mo, da] = anchor.date.split('-').map(Number);
+        const [h, mi] = anchor.time.split(':').map(Number);
+        m.createdAt = new Date(y, mo - 1, da, h, mi, 0, 0).toISOString();
+      }
+    }
+    const ui = data.settings.ui && typeof data.settings.ui === 'object' && !Array.isArray(data.settings.ui) ? data.settings.ui : {};
+    data.settings.ui = Object.assign({}, DEFAULT_UI, ui);
     return data;
   },
 };

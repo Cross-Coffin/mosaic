@@ -6,7 +6,10 @@ const { sendJson, readBody } = require('../http');
 const { isValidTimeStr, LIMITS } = require('../dates');
 
 // 界面偏好：只接受已知字段与合法范围，未知/非法值丢弃，缺省字段用默认值补齐
-const DEFAULT_UI = { alarmVolume: null, achievementVolume: null, sidebarWidth: null, lastEventType: null };
+const DEFAULT_UI = {
+  alarmVolume: null, achievementVolume: null, sidebarWidth: null, lastEventType: null,
+  mosaicMode: 'art', mosaicPoster: 'classic',
+};
 function sanitizeUi(raw, base) {
   const out = Object.assign({}, DEFAULT_UI, base && typeof base === 'object' ? base : {});
   if (!raw || typeof raw !== 'object') return out;
@@ -18,6 +21,8 @@ function sanitizeUi(raw, base) {
     out.sidebarWidth = raw.sidebarWidth === null ? null : Math.round(raw.sidebarWidth);
   }
   if (raw.lastEventType === null || typeof raw.lastEventType === 'string') out.lastEventType = raw.lastEventType;
+  if (raw.mosaicMode === 'art' || raw.mosaicMode === 'aligned') out.mosaicMode = raw.mosaicMode;
+  if (raw.mosaicPoster === 'classic' || raw.mosaicPoster === 'annual') out.mosaicPoster = raw.mosaicPoster;
   return out;
 }
 

@@ -2,7 +2,7 @@
 'use strict';
 
 const { store } = require('./store');
-const { todayStr, dateStrDaysAgo, eventStartDay, sortMoods } = require('./dates');
+const { todayStr, dateStrDaysAgo, eventStartDay, moodAnchor, sortMoods } = require('./dates');
 const { expandEvents } = require('./recurrence');
 
 // 情绪分值只用于「情绪与完成率」的轻量对照，不代表心理测量
@@ -78,9 +78,10 @@ function computeStats(days = 30) {
   // 情绪：一天可多条，按天取当天最后一次
   const byDay = {};
   for (const m of sortMoods(store.moods)) {
-    if (m.date > today) continue;
-    if (from && m.date < from) continue;
-    byDay[m.date] = m; // 升序遍历，后写入覆盖 → 当天最后一次
+    const d = moodAnchor(m).date;
+    if (d > today) continue;
+    if (from && d < from) continue;
+    byDay[d] = m; // 升序遍历，后写入覆盖 → 当天最后一次
   }
   const moodDates = Object.keys(byDay).sort();
   const moodTrend = moodDates.map((date) => ({ date, mood: byDay[date].mood }));

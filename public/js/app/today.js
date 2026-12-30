@@ -46,6 +46,9 @@ async function loadAll() {
   state.settings = settings;
   state.stats = stats;
   state.health = health;
+  const ui = settings && settings.ui ? settings.ui : {};
+  state.mosaicMode = ui.mosaicMode === 'aligned' ? 'aligned' : 'art';
+  state.mosaicPoster = ui.mosaicPoster === 'annual' ? 'annual' : 'classic';
   renderDataHealth();
 }
 

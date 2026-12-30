@@ -142,7 +142,7 @@ test('migrateData：从 v0 到当前版本，补缺省并忽略非法结构', ()
     assert.equal(out.settings.weekStart, 1);
     assert.equal(out.settings.userName, '我');
     assert.deepEqual(out.trash, []);
-    assert.deepEqual(out.settings.ui, { alarmVolume: null, achievementVolume: null, sidebarWidth: null, lastEventType: null });
+    assert.deepEqual(out.settings.ui, { alarmVolume: null, achievementVolume: null, sidebarWidth: null, lastEventType: null, mosaicMode: 'art', mosaicPoster: 'classic' });
   } finally {
     rmDir(dir);
   }
