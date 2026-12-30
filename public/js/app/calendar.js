@@ -101,7 +101,7 @@ function renderCalendar() {
       let li = lanes.findIndex((row) => !row.slice(c0, c1 + 1).some(Boolean));
       if (li < 0) { li = lanes.length; lanes.push(new Array(7).fill(false)); }
       for (let c = c0; c <= c1; c++) lanes[li][c] = true;
-      return { e, c0, c1, lane: li, contL: eventStartDay(e) < wStart, contR: eventEndDay(e) > wEnd };
+      return { e, c0, c1, lane: li };
     });
     const visibleLanes = Math.min(CAL_MAX_LANES, lanes.length);
     const overflow = new Array(7).fill(0);
@@ -121,20 +121,27 @@ function renderCalendar() {
       if (b.lane >= CAL_MAX_LANES) continue;
       const e = b.e;
       const multi = isMultiDayEvent(e);
-      const gridPos = `grid-column:${b.c0 + 1} / span ${b.c1 - b.c0 + 1}; grid-row:${b.lane + 1};`;
-      if (e.achievementKind === 'goal' || e.achievementKind === 'milestone') {
-        // 金色只读条：不加 .done 删除线、不绑 data-edit
+      const isAch = e.achievementKind === 'goal' || e.achievementKind === 'milestone';
+      if (isAch) {
+        // 金色只读条：按天分段，不加 .done 删除线、不绑 data-edit
         const kind = e.achievementKind === 'goal' ? 'goal' : 'milestone';
-        const achCls = ['cal-bar', 'ach', `ach-${kind}`].filter(Boolean).join(' ');
+        const achCls = ['cal-bar', 'ach', `ach-${kind}`].join(' ');
         const achTip = `${e.title} · ${kind === 'goal' ? '目标达成' : '里程碑达成'} · ${e.start.slice(5, 10).replace('-', '月')}日`;
-        barsHtml.push(`<span class="${achCls}" data-ach="${e.id}" title="${escapeHtml(achTip)}" style="${gridPos}">${escapeHtml(e.title)}</span>`);
+        for (let c = b.c0; c <= b.c1; c++) {
+          barsHtml.push(`<span class="${achCls}" data-ach="${e.id}" title="${escapeHtml(achTip)}" style="grid-column:${c + 1}; grid-row:${b.lane + 1};">${escapeHtml(e.title)}</span>`);
+        }
         continue;
       }
-      const cls = ['cal-bar', multi ? 'span' : '', b.contL ? 'cont-l' : '', b.contR ? 'cont-r' : '', e.completed ? 'done' : ''].filter(Boolean).join(' ');
       const tip = multi
         ? `${e.title}（${e.start.slice(5, 16).replace('T', ' ')} 至 ${e.end.slice(5, 16).replace('T', ' ')}）`
         : `${e.title}（${e.start.slice(5, 16).replace('T', ' ')}）`;
-      barsHtml.push(`<button type="button" class="${cls}" data-edit="${e.id}" title="${escapeHtml(tip)}" style="--ev-color:${TYPE_COLOR[e.type] || '#a8b0bf'}; ${gridPos}">${escapeHtml(e.title)}</button>`);
+      // 跨天事件按天拆成日段：每段留在自己的日期格里，段尾的小箭头提示还会继续。
+      for (let c = b.c0; c <= b.c1; c++) {
+        const ds = weekDates[c];
+        const hasNext = multi && eventEndDay(e) > ds;
+        const cls = ['cal-bar', multi ? 'span' : '', hasNext ? 'has-next' : '', e.completed ? 'done' : ''].filter(Boolean).join(' ');
+        barsHtml.push(`<button type="button" class="${cls}" data-edit="${e.id}" data-day="${ds}" title="${escapeHtml(tip)}" style="--ev-color:${TYPE_COLOR[e.type] || '#a8b0bf'}; grid-column:${c + 1}; grid-row:${b.lane + 1};">${escapeHtml(e.title)}</button>`);
+      }
     }
     for (let c = 0; c < 7; c++) {
       if (overflow[c] > 0) {
