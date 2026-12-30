@@ -135,9 +135,11 @@ function renderToday() {
     const multi = isMultiDayEvent(e);
     const endDay = eventEndDay(e);
     const left = Math.max(0, dayDiff(t, endDay));
-    const timeTile = (multi && eventStartDay(e) !== t)
-      ? '<div class="tl-time tl-time-live">进行中</div>'
-      : `<div class="tl-time">${e.allDay ? '全天' : fmtTime(e.start)}</div>`;
+    const timeTile = e.completed
+      ? '<div class="tl-time tl-time-done">已完成</div>'
+      : (multi && eventStartDay(e) !== t)
+        ? '<div class="tl-time tl-time-live">进行中</div>'
+        : `<div class="tl-time">${e.allDay ? '全天' : fmtTime(e.start)}</div>`;
     const endText = endDay === t ? `今天 ${fmtTime(e.end)}` : `${endDay.slice(5)} ${fmtTime(e.end)}`;
     const metaTime = multi ? `${endText} 截止` : (e.allDay ? '' : '→ ' + fmtTime(e.end));
     const dday = multi

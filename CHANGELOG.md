@@ -2,6 +2,20 @@
 
 本项目的显著变更记录在此。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.0.8] - 2026-12-30
+
+今日日程表完成后，左侧时间砖改为「已完成」。
+
+### 调整
+
+- `public/js/app/today.js` 时间线 `timeTile` 优先判断 `e.completed`：无论原本是开始时间 `HH:mm`、全天还是跨天「进行中」，完成后都显示 `.tl-time-done`「已完成」；`public/css/today.css` 加薄荷绿底深绿字样式，取消完成态 55% 透明度以免文字发灰。
+- 文档同步：`docs/ART-DIRECTION.md`；新增 `test/today-completed-tile.test.js`。
+
+### 验证
+
+- `npm run check` 106 项全绿 + 密钥扫描。
+- 无头 Edge + CDP 实测：勾选「测试事件」(09:00) 与「跨天进行中」后，两行时间砖均变为 `已完成 / tl-time-done`。
+
 ## [2.0.7] - 2026-12-30
 
 音量滑轨改为无级 1% 步进，滑块与轨道视觉收细。
