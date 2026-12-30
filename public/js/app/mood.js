@@ -97,12 +97,13 @@ function renderMood() {
   }).join('');
 }
 
-function openMoodDetail(id) {
+function openMoodDetail(id, { readOnly = false } = {}) {
   const m = state.moods.find((x) => x.id === id);
   if (!m) return;
   const card = $('#mood-detail-card');
   card.dataset.mood = m.mood;
   card.dataset.id = m.id;
+  card.classList.toggle('is-readonly', readOnly);
   if (m.mood === 'other' && m.extra) card.dataset.extra = m.extra; else delete card.dataset.extra;
   $('#mood-detail-emo').textContent = moodEmoji(m.mood, m.extra);
   $('#mood-detail-label').textContent = moodLabel(m.mood, m.extra);
@@ -116,6 +117,7 @@ function openMoodDetail(id) {
 
 function closeMoodDetail() {
   $('#mood-detail').hidden = true;
+  $('#mood-detail-card').classList.remove('is-readonly');
   document.body.classList.remove('mood-detail-open');
 }
 

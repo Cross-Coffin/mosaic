@@ -2,6 +2,21 @@
 
 本项目的显著变更记录在此。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.0.1] - 2026-12-30
+
+修正 MOSAIC 砖块详情的定位：这块画布是盘点、总结、欣赏的只读视图，不再跳去编辑。
+
+### 修复
+
+- **砖块详情改为只读且驻留 MOSAIC**：点击 / 键盘 / 触屏打开来源详情时不再切换视图，也不再打开事件、目标、里程碑、心情的编辑弹窗。新增独立只读浮层 `#mosaic-detail`（`public/js/app/mosaic-detail.js`），展示日程（类型、重要 / 紧急、完成、重复、时间、地点、描述、提醒）、目标（进度与里程碑列表）、里程碑（所属目标、截止、状态）；心情复用情绪详情卡并加 `readOnly` 模式隐藏「删除这条」。关闭详情（按钮 / 遮罩 / Esc）后仍停在 MOSAIC，Esc 不再误把用户带离砖墙。
+- **心情详情卡顶部彩条对齐**：`.mood-detail-card::before` 由卡片内缩 `0` 改为 `-1px` 贴齐 1px 边框外沿，卡片加 `overflow:hidden`，消除彩条与卡片圆角之间的 1px 偏移与灰线。
+- 文档同步：`README.md`、`docs/ART-DIRECTION.md` 6.11、`docs/DEVELOPMENT.md` 模块表。
+
+### 验证
+
+- `npm run check` 全绿（101 项测试 + 密钥扫描），新增 `test/mosaic-detail-readonly.test.js` 锁定只读契约与彩条对齐规则。
+- 无头 Edge + CDP（临时数据目录、独立 `--user-data-dir`）实测四类砖块（日程 / 里程碑 / 目标 / 心情）：详情浮层无输入控件与保存 / 删除按钮，点击关闭与 Esc 后 `state.currentView` 始终保持 `mosaic`；截图核对心情卡彩条已与外沿贴齐。
+
 ## [2.0.0] - 2026-12-30
 
 MOSAIC 2.0「把特色做成招牌」：新增日期对齐墙、可点击溯源砖块、年度海报与统一时间锚点。数据 schema 升到 **v6**（幂等迁移，旧备份与旧数据自动升级）。
@@ -9,7 +24,7 @@ MOSAIC 2.0「把特色做成招牌」：新增日期对齐墙、可点击溯源�
 ### 新增
 
 - **日期对齐墙视图开关**：MOSAIC 页头新增「纯色墙 / 日期墙」两选一（`[data-mosaic-mode]`，默认纯色艺术墙，偏好存 `settings.ui.mosaicMode`）。日期对齐墙按自然日期给每天固定格子：周视图每天一列、月视图 7 列星期 × 周行、年视图 7 行星期 × 约 53 列周（贡献图式），带星期 / 日期 / 月份刻度，砖块落在发生当日格里，同日多块按发生时刻逐行排列；纯色墙原样保留为艺术视图。
-- **砖块可点击跳回来源**：每块砖带 `role="button"` / `tabindex="0"` / `aria-label`，点击或 Enter / Space 跳回来源——日程进今日 / 日历对应事件弹窗，心情进情绪详情，里程碑 / 目标进对应目标弹窗；来源已删除时提示「来源已不存在」。键盘方向键 / Home / End 在砖间移动，触屏首次轻触先看 tooltip、再轻触同一块跳转，补齐此前只有 hover 的提示交互。
+- **砖块可点击跳回来源**：每块砖带 `role="button"` / `tabindex="0"` / `aria-label`，点击或 Enter / Space 跳回来源（2.0.1 起改为只读详情、不离开 MOSAIC）——日程进对应事件弹窗，心情进情绪详情，里程碑 / 目标进对应目标弹窗；来源已删除时提示「来源已不存在」。键盘方向键 / Home / End 在砖间移动，触屏首次轻触先看 tooltip、再轻触同一块跳转，补齐此前只有 hover 的提示交互。
 - **年度海报模板与导出尺寸保护**：新增「经典海报 / 年度海报」两选一（`[data-mosaic-poster]`，偏好存 `settings.ui.mosaicPoster`）；年度海报用暖纸底、年度大标题、月份刻度与年度统计块、按当前视图模式排版。导出前由 `computeExportCanvas()` 校验 `EXPORT_LIMITS`（单边 ≤12000px、总像素 ≤6400 万），砖数极多时自动降倍率、必要时缩小逻辑宽重排，永不撞 Canvas 上限；触发保护时提示「已按尺寸上限导出 PNG」。
 - **统一时间锚点**：日程以「完成时刻」、情绪以「记录时刻（`createdAt`）」入墙，情绪 `date` / `time` 统一由 `createdAt` 派生；`server/dates.js` 新增 `moodMoment` / `moodAnchor` / `eventMoment`，`server/stats.js`、`server/routes/moods.js`、前端情绪视图与 MOSAIC 共用同一口径。`MIGRATIONS[6]` 把旧情绪 `date` / `time` 回写一致并补齐 MOSAIC 视图偏好，旧日期补记不再造成「砖墙按记录日、列表按日期」的分裂。
 

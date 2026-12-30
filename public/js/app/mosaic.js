@@ -1,8 +1,7 @@
-// Mosaic · MOSAIC 时间砖带（薄控制层：视图/海报切换、点击跳来源、键盘与触屏提示、导出 PNG、入口彩蛋；规则在 puzzle.js）
+// Mosaic · MOSAIC 时间砖带（薄控制层：视图/海报切换、点击看只读详情、键盘与触屏提示、导出 PNG、入口彩蛋；规则在 puzzle.js）
 import { escapeHtml } from '../shared/util.js';
-import { $, $$, eventOnDate, occurrenceMasterId, saveUiPref, state, toast, todayStr } from './core.js';
-import { openEventModal } from './event-modal.js';
-import { openGoalModal, openMilestoneModal } from './goal-modal.js';
+import { $, $$, occurrenceMasterId, saveUiPref, state, toast } from './core.js';
+import { openMosaicDetail } from './mosaic-detail.js';
 import { openMoodDetail } from './mood.js';
 import { brickTooltipLines, buildMosaicModel, computeExportCanvas, puzzleSvgMarkup } from './puzzle.js';
 
@@ -150,30 +149,33 @@ function bindTooltip(canvas) {
   window.addEventListener('scroll', hideTip, true);
 }
 
-// 砖块跳回来源：心情 → 情绪详情；里程碑 / 目标 → 目标弹窗；日程 → 今日 / 日历中的该条事件
+// 砖块查看只读详情：不切换视图、不打开编辑弹窗，退出后仍在 MOSAIC
 function openSource(id) {
   const b = blockMap.get(String(id));
-  if (!b || !navigateFn) return;
+  if (!b) return;
   hideTip();
   if (b.source === 'mood') {
-    navigateFn('mood');
-    openMoodDetail(b.sourceId);
+    openMoodDetail(b.sourceId, { readOnly: true });
     return;
   }
   if (b.kind === 'milestone' || b.kind === 'goal') {
     const parts = String(b.achievementRef || '').split(':');
     const gid = parts[1];
-    if (!gid || !state.goals.some((g) => g.id === gid)) { toast('来源已不存在'); return; }
-    navigateFn('goals');
-    if (b.kind === 'milestone' && parts[0] === 'ms' && parts[2]) openMilestoneModal(gid, parts[2]);
-    else openGoalModal(gid);
+    const goal = gid && state.goals.find((g) => g.id === gid);
+    if (!goal) { toast('来源已不存在'); return; }
+    if (b.kind === 'milestone' && parts[0] === 'ms' && parts[2]) {
+      const ms = goal.milestones.find((m) => m.id === parts[2]);
+      if (!ms) { toast('来源已不存在'); return; }
+      openMosaicDetail('milestone', { goal, milestone: ms });
+    } else {
+      openMosaicDetail('goal', { goal });
+    }
     return;
   }
   const ev = state.events.find((e) => e.id === b.sourceId)
     || state.series.find((s) => s.id === b.sourceId || s.id === occurrenceMasterId(b.sourceId));
   if (!ev) { toast('来源已不存在'); return; }
-  navigateFn(eventOnDate(ev, todayStr()) ? 'today' : 'calendar');
-  openEventModal(null, ev.id);
+  openMosaicDetail('event', { event: ev, date: b.ds });
 }
 
 function loadImage(url) {
@@ -386,7 +388,8 @@ export function initMosaicEntry(navigate) {
   const back = $('#mosaic-back');
   if (back) back.addEventListener('click', () => navigate(state.mosaicReturnView || 'stats'));
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && state.currentView === 'mosaic' && !document.querySelector('.modal-backdrop:not([hidden])')) {
+    if (e.key === 'Escape' && state.currentView === 'mosaic'
+        && !document.querySelector('.modal-backdrop:not([hidden]), #mood-detail:not([hidden])')) {
       navigate(state.mosaicReturnView || 'stats');
     }
   });
