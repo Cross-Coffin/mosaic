@@ -2,6 +2,30 @@
 
 本项目的显著变更记录在此。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [1.7.0] - 2026-12-30
+
+评估报告里的 P1 / P2 问题逐项核验后修掉：目标编辑改为一次整表提交，闹钟窗操作失败不再无声，取消完成会重新排程提醒；并补上高版本数据只读保护与主视图顶部的数据健康提示。
+
+### 修复（P1）
+
+- **目标编辑不再改一半**：`goal-modal.js` 的 `saveGoal()` 编辑时由「PUT 目标字段 + 逐条增 / 改 / 删里程碑」的多次请求改为一次 `PUT /goals/:id` 整表提交 `{ title, description, deadline, type, milestones }`。后端 `normalizeMilestonesInput()` 先整表校验（标题非空且 ≤120 字、`due` 合法、有 `id` 的必须存在且不能重复），全部通过后才写入：已有 `id` 保留 `done` / `doneAt` / `due`，无 `id` 的新增，缺席的删除；任一非法整单 400，目标与里程碑都不变。新建目标同样一次 `POST` 带上全部里程碑。
+- **闹钟窗操作失败不再无声**：`alarm-page.js` 的 `doAction()` 捕获错误后写入新加的 `#alarm-error` 行内提示（`role="alert"`，可见时同步上报高度），例如「操作没有生效：模拟写入失败」；成功或换到下一条时清空。按钮失败后恢复可点，弹窗不消失。样式加在 `alarm-popup.css`。
+- **取消完成会复活提醒**：`PATCH /events/:id/complete { completed:false }` 在删除 `completedAt` 的同时，把因完成而 `stopped` 的提醒按原提前量重新排程：单日事件看 `reminderStatus === 'stopped'` → `initialReminderFields(...)`，跨天事件逐条轨道看 `reminderTracks[*].status === 'stopped'` → `initialTrackFields(...)`（关闭的轨道保持 `off`）；已 `expired` / `missed` 的不复活。
+
+### 修复与改进（P2）
+
+- **周起始日真正生效**：`calendar.js` 的 `renderCalendar()` 按 `settings.weekStart`（0=周日，1=周一）计算月首空格与表头顺序，不再硬编码周日开头。
+- **情绪随笔草稿不再被切视图清空**：`mood.js` 的 `renderMood()` 不再每次清空 `#mood-note`；保存成功后才清空。
+- **「其他」情绪不再记 0 分**：`server/stats.js` 的 `moodCompletion[].score` 对不在 `MOOD_SCORE` 表里的 `mood === 'other'` 返回 `null`（不计分），已知情绪分值不变。
+- **数据健康横幅**：`GET /api/health` 新增 `dataHealth: { schemaVersion, backupKeepDays, locked: [{ file, quarantinedTo, message }] }` 与 `readOnly` / `readOnlyReason`；前端 `loadAll()` 读 `/health`，`today.js` 的 `renderDataHealth()` 在每个主视图顶部显示橙色横幅（只读原因、被隔离文件的提示），正常时隐藏。
+- **高版本数据只读保护**：`store.js` 在 `meta.json` 的 `schemaVersion` 高于程序支持的 `SCHEMA_VERSION` 时设只读标志并跳过迁移；`server.js` 在进入路由前拒绝所有非 GET / HEAD 的 `/api` 请求并返回 503，`persist()` 同时以 `DATA_READ_ONLY` 兜底；不再只是打印一行告警后照常写入。`/api/health` 暴露只读状态。
+- **兼容**：`settings.userName` / `workStart` / `workEnd` 继续保留（设置界面本就不展示，仅供旧备份 / 旧前端 / 现有测试使用），文档标明为旧字段。无 schema 变更（仍为 v4），无新依赖、无构建步骤。
+
+### 验证
+
+- `npm run check` 全绿：77 项测试通过（新增 `test/v17.test.js` 6 项、`test/readonly.test.js`、`test/health-locked.test.js`，覆盖提醒复活、整表目标保存及非法输入不落盘、other 计分、health 摘要、高版本只读、损坏隔离提示）+ 密钥扫描通过（140 个 git 可见文件）。
+- 无头 Edge（独立 `--user-data-dir`、临时数据目录）实测：`weekStart=0` 时日历表头为「日一二三四五六」；情绪随笔切视图后仍在、保存后清空；目标编辑改标题并新增里程碑只发 1 次 PUT 且旧里程碑保留；`/health` 正常时横幅隐藏、`schemaVersion=99` 时横幅显示只读原因且今日视图照常加载；模拟 `POST /events/:id/reminder` 返回 500 时闹钟窗出现可见错误提示、条目仍在、按钮可再点。
+
 ## [1.6.1] - 2026-12-30
 
 日历里的跨天事件不再横穿多个日期格，改为按天拆成留在各自日期卡内的圆角分段。
