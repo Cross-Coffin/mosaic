@@ -363,17 +363,22 @@
             <input class="input" id="ev-end" type="datetime-local">
           </div>
         </div>
-        <!-- 重复日程：每天 / 每周几 / 每月同日 + 可选截止日；单次顺延、跳过在今日列表里做 -->
+        <!-- 重复日程：与起止时间同款的两列字段（重复 / 截止日）；选「每周几」才出现星期砖片 -->
         <div class="ev-repeat" id="ev-repeat-box">
-          <div class="ev-repeat-row">
-            <label for="ev-repeat">重复</label>
-            <select class="input" id="ev-repeat">
-              <option value="">不重复</option>
-              <option value="daily">每天</option>
-              <option value="weekly">每周几</option>
-              <option value="monthly">每月同日</option>
-            </select>
-            <input class="input" id="ev-repeat-until" type="date" aria-label="重复截止日" title="截止日（留空则一直重复）">
+          <div class="row ev-repeat-row">
+            <div>
+              <label for="ev-repeat">重复</label>
+              <select class="input" id="ev-repeat">
+                <option value="">不重复</option>
+                <option value="daily">每天</option>
+                <option value="weekly">每周几</option>
+                <option value="monthly">每月同日</option>
+              </select>
+            </div>
+            <div class="ev-repeat-until is-off" id="ev-repeat-until-wrap">
+              <label for="ev-repeat-until">截止日</label>
+              <input class="input" id="ev-repeat-until" type="date" title="截止日（留空则一直重复）">
+            </div>
           </div>
           <div class="ev-repeat-weekdays" id="ev-repeat-weekdays" role="group" aria-label="每周重复的星期" hidden>
             <button type="button" data-repeat-wd="1" aria-pressed="false" aria-label="周一">一</button>

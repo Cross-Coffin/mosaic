@@ -19,6 +19,7 @@ function refreshRepeatUI() {
   const untilEl = $('#ev-repeat-until');
   const hint = $('#ev-repeat-hint');
   weekdaysBox.hidden = freq !== 'weekly';
+  $('#ev-repeat-until-wrap').classList.toggle('is-off', !freq);
   untilEl.disabled = !freq;
   if (!freq) { untilEl.value = ''; hint.textContent = ''; hint.classList.remove('warn'); return; }
   const startVal = $('#ev-start').value;
@@ -31,6 +32,10 @@ function refreshRepeatUI() {
   if (multi) { text = '重复日程暂只支持单日事件'; warn = true; }
   else if (freq === 'weekly' && repeatWeekdays().length === 0) { text = '请选择每周重复的星期'; warn = true; }
   else if (untilEl.value && startDay && untilEl.value < startDay) { text = '截止日不能早于开始日期'; warn = true; }
+  else if (freq === 'weekly') {
+    const chosen = repeatWeekdays();
+    text = '每周' + [1, 2, 3, 4, 5, 6, 0].filter((d) => chosen.includes(d)).map((d) => '一二三四五六日'[d === 0 ? 6 : d - 1]).join('、');
+  }
   else if (freq === 'monthly') { text = `每月 ${Number(startDay.slice(8, 10)) || '—'} 日（当月没有这一天则跳过）`; }
   hint.textContent = text;
   hint.classList.toggle('warn', warn);
