@@ -2,6 +2,20 @@
 
 本项目的显著变更记录在此。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.0.5] - 2026-12-30
+
+左上角 MOSAIC 入口的彩砖特效恢复，只在 MOSAIC 版面内部保持安静。
+
+### 调整
+
+- 左上角 MOSAIC 字标（`.brand`）与右上角五色砖入口按钮（`.view-head .view-swatches-btn`）都从实际鼠标落点播 28 枚五色小砖 + 细环；MOSAIC 版面内部点击仍不播特效。
+- 文档同步：`docs/ART-DIRECTION.md` 6.11、`docs/DEVELOPMENT.md`。
+
+### 验证
+
+- `npm run check` 全绿（103 项测试 + 密钥扫描）。
+- 无头 Edge + CDP 实测：左上角字标点击 `(45,45)`、右上角五色砖点击 `(1064,62)` 均产生 1 层 28 枚砖特效且落点一致；MOSAIC 画布 `(400,400)` 与工具栏点击均为 0 特效层。
+
 ## [2.0.4] - 2026-12-30
 
 彩砖特效收回右上角入口按钮，MOSAIC 版面里保持安静。

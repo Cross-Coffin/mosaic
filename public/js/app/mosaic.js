@@ -386,7 +386,7 @@ export function playMosaicBurst(trigger, point) {
   setTimeout(() => layer.remove(), 980);
 }
 
-// 入口绑定：右上角五色砖（彩砖特效）+ 左上角 MOSAIC 字标（无特效）；不新增导航项、不改 hash
+// 入口绑定：右上角五色砖 + 左上角 MOSAIC 字标都从点击落点播彩砖特效；MOSAIC 版面内不播
 export function initMosaicEntry(navigate) {
   if (mosaicEntryBound) return;
   mosaicEntryBound = true;
@@ -406,9 +406,7 @@ export function initMosaicEntry(navigate) {
   const brand = $('.brand');
   if (brand) brand.addEventListener('click', (e) => {
     e.preventDefault();
-    if (state.currentView === 'mosaic') { replayMosaicTiles(); return; }
-    state.mosaicReturnView = state.currentView || 'stats';
-    navigate('mosaic');
+    enter(brand, e);
   });
   const back = $('#mosaic-back');
   if (back) back.addEventListener('click', () => navigate(state.mosaicReturnView || 'stats'));
