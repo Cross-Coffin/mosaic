@@ -65,3 +65,8 @@
   .trash-item { flex-wrap: wrap; }
   .trash-actions { width: 100%; justify-content: flex-end; }
 }
+
+/* ---------- 数据健康提示（只读保护 / 数据资源被隔离） ---------- */
+.data-health-banner { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; padding: 10px 14px; border-radius: 12px; background: #fff4e5; border: 1px solid #ffd8a8; color: #8a4b08; font-size: 13px; line-height: 1.5; }
+.data-health-banner[hidden] { display: none; }
+.data-health-banner::before { content: ''; flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: #ff9f43; }

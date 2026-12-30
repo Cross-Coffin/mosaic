@@ -34,18 +34,18 @@ public/ 原生单页（无框架、无构建）
 
 | 文件 | 职责 |
 |---|---|
-| `server.js` | `createServer()` / `startServer(port, host)`（每次新建独立 `http.Server`，便于端口冲突换端口与测试多实例）；`/api/<route>/...` 按 `routes[seg]` 分发；`PORT` 环境变量覆盖端口 |
+| `server.js` | `createServer()` / `startServer(port, host)`（每次新建独立 `http.Server`，便于端口冲突换端口与测试多实例）；`/api/<route>/...` 按 `routes[seg]` 分发；`PORT` 环境变量覆盖端口；只读保护期间除 GET/HEAD 外的 `/api` 请求统一 503，不进入路由 |
 | `server/http.js` | `sendJson(res, status, data)`、`readBody(req)`、静态文件服务（支持 HEAD）、安全响应头（`CONTENT_SECURITY_POLICY`、`SECURITY_HEADERS`、`applySecurityHeaders`） |
-| `server/store.js` | `store`（events/goals/moods/settings/trash）、`persist(key)`、`loadJson`、`saveJson`、`SCHEMA_VERSION`（4）、`MIGRATIONS`（v3：补 `completedAt` + 对账；v4：成就改 `achievementRef` / 1h 时段 / 去提醒字段）、`migrateData`、`getDataHealth`、`clearDataLocks`、`snapshotBeforeImport`、`TRASH_RETENTION_DAYS` |
+| `server/store.js` | `store`（events/goals/moods/settings/trash）、`persist(key)`、`loadJson`、`saveJson`、`SCHEMA_VERSION`（4）、`MIGRATIONS`（v3：补 `completedAt` + 对账；v4：成就改 `achievementRef` / 1h 时段 / 去提醒字段）、`migrateData`、`getDataHealth`、`clearDataLocks`、`snapshotBeforeImport`、`TRASH_RETENTION_DAYS`；`isReadOnly()` / `getReadOnlyReason()`：数据 schema 高于程序支持版本时进入只读，`persist()` 抛 `DATA_READ_ONLY` |
 | `server/achievements.js` | 成就事件派生与只读保护：`reconcileAchievements(events, goals, opts)` 纯函数对账（按 `achievementRef` 新建 / 更新 `[completedAt−1h, completedAt)` 时段与标题 / 删除 / 去重，清除 `achievementRefId` 与 `reminder*` 字段）、`syncAchievements(opts)` 运行时对账并 `persist('events')`；`expectedAchievements`、`achievementRefFor`、`achievementTitle`、`spanOf`、`localDayOf`、`completedDayOf`、`pickTime`、`isAchievement`、`ACHIEVEMENT_ERROR`、`KINDS`、`REMINDER_KEYS`。不 require `reminders.js`（避免循环依赖） |
 | `server/dates.js` | `todayStr`、`dateStrDaysAgo(n)`（n 含今天：n=7 → 今天往前 6 天）、`eventStartDay`、`eventEndDay`、`isMultiDaySpan`、`eventOnDate`、`isDeferredOnDate`、`sortMoods`；校验：`validateEventBody` / `isValidEventBody`、`validateMoodBody`、`isValidDateStr`、`isValidTimeStr`、`parseLocalDateTime`、`EVENT_TYPES`、`MOOD_IDS`、`EXTRA_MOOD_IDS`、`LIMITS` |
 | `server/reminders.js` | `collectReminders(nowMs)` 汇总 active/upcoming/todayQuest/config；`initialReminderFields`、`initialTrackFields`、`buildReminderTracks`、`REMINDER_MISS_GRACE_MIN=10`；`persist('events')` 写回状态变化 |
 | `server/stats.js` | `computeStats(days)`：`days<=0` 为全部时段；返回 total/completed/pending/completionRate/byType/byQuadrant/typeDuration/typeCompletedDuration/plannedMinutes/completedMinutes/durationCompletionRate/daily/moodTrend/moodCounts/moodCompletion |
-| `server/routes/events.js` | GET/POST/PUT/PATCH complete/POST defer（`deferred:true/false`）/POST reminder（snooze/stop）/DELETE（软删入回收站）；`PATCH complete` 写/删 `completedAt`；对成就记录这五个写操作返回 400 `ACHIEVEMENT_ERROR` |
-| `server/routes/goals.js` | 目标与里程碑 CRUD、达成/归档、陈列馆；DELETE 软删；每个写操作成功后 `syncAchievements()` 对账 |
+| `server/routes/events.js` | GET/POST/PUT/PATCH complete/POST defer（`deferred:true/false`）/POST reminder（snooze/stop）/DELETE（软删入回收站）；`PATCH complete` 写/删 `completedAt`，取消完成时把因完成而停止的提醒重新排程（单日 `reminderStatus==='stopped'`、跨天 `reminderTracks[*].status==='stopped'`，重新按提前量算 `nextAt`）；对成就记录这五个写操作返回 400 `ACHIEVEMENT_ERROR` |
+| `server/routes/goals.js` | 目标与里程碑 CRUD、达成/归档、陈列馆；DELETE 软删；每个写操作成功后 `syncAchievements()` 对账；`PUT /goals/:id` 可整表提交 `milestones`（有 `id` 的保留 `done/doneAt/due`，无 `id` 的新增，缺席的删除），标题为空/重复 id 等整单 400 不落盘 |
 | `server/routes/moods.js` | 情绪 CRUD；DELETE 软删 |
 | `server/routes/settings.js` | GET/PUT 设置；`ui` 字段经 `sanitizeUi()` 校验合并 |
-| `server/routes/health.js` | `GET /api/health` 返回 `appId / service / version / schemaVersion / instanceId`；`getHealthInfo()`、`INSTANCE_ID` |
+| `server/routes/health.js` | `GET /api/health` 返回 `appId / service / version / schemaVersion / instanceId / readOnly / readOnlyReason / dataHealth`；`dataHealth = { schemaVersion, backupKeepDays, locked: [{ file, quarantinedTo, message }] }`；`getHealthInfo()`、`INSTANCE_ID` |
 | `server/routes/stats.js` | `GET /api/stats?days=30`（缺省 30，0=全部） |
 | `server/routes/reminders.js` | `GET /api/reminders` → `collectReminders()` |
 | `server/routes/backup.js` | `GET /api/backup` 导出；`POST /api/backup` 校验（含成就字段 `achievementKind`/`achievementRef`（兼容旧 `achievementRefId`）/`completedAt`）/快照/替换/回滚（含 trash），导入后 `syncAchievements()` |
@@ -59,7 +59,7 @@ public/ 原生单页（无框架、无构建）
 | `main.js` | 启动：mountSprite → initSidebarResize → initMosaicSelects → syncSettingsUI → bind → loadAll → renderView('today') → applyPersistedUi/applySavedSidebarWidth/updateStatsRangeUI → startReminderEngine |
 | `core.js` | `state`（含 statsDays、trashItems）、`api()`、`toast()`、日期格式化、`emptyState()`、`saveUiPref(patch)`（PUT /settings {ui}） |
 | `bind.js` | `bind()` 所有事件委托/键盘/焦点环；`refresh()` = loadAll + renderView + applyPersistedUi + applySavedSidebarWidth + updateStatsRangeUI |
-| `today.js` | 今日视图、`loadAll()`（情绪 `/moods?days=0` 全量，供年视图全年取色）、`renderView(view)`、`switchView(view)`；今日列表、四象限与今日时间线排除成就记录 |
+| `today.js` | 今日视图、`loadAll()`（并行拉 events/goals/moods?days=0/settings/stats/health）、`renderView(view)`、`switchView(view)`、`renderDataHealth()`（主视图顶部数据健康横幅：只读原因或资源隔离提示，无异常时隐藏）；今日列表、四象限与今日时间线排除成就记录 |
 | `calendar.js` / `mood.js` / `goals.js` / `hall.js` / `goal-modal.js` / `event-modal.js` / `select.js` | 各视图与浮层；`calendar.js` 把成就记录渲染成金色只读条（`.cal-bar.ach.ach-goal\|.ach-milestone`，`data-ach`、无 `data-edit`、无删除线），日期详情浮层中为只读条目，`n 项安排` 计数排除成就 |
 | `alarm-layer.js` / `reminder-form.js` / `achievements.js` | 闹钟浮层与轮询、提醒表单、成就动画与音效 |
 | `settings.js` | 设置浮层、导出/导入确认、`syncSettingsUI`、`applyPersistedUi()`（服务端 ui 偏好 → localStorage 缓存） |
@@ -90,12 +90,12 @@ public/ 原生单页（无框架、无构建）
 ## 验证
 
 ```powershell
-npm test                 # node --test "test/*.test.js"（当前 69 条：API / 备份 / 数据层 / 日期 / 提醒状态机 / v1.2 功能 / v1.3 安全加固 / 成就与迁移 / MOSAIC 时间砖带规则与画布边界）
+npm test                 # node --test "test/*.test.js"（当前 77 条：API / 备份 / 数据层 / 日期 / 提醒状态机 / v1.2 功能 / v1.3 安全加固 / 成就与迁移 / MOSAIC 时间砖带规则与画布边界 / v1.7 回归）
 npm run check            # 测试 + 密钥扫描
 node server.js           # 纯后端调试，浏览器打开 http://127.0.0.1:8730
 ```
 
-- 测试文件：`test/api.test.js`、`backup-route.test.js`、`store.test.js`、`dates.test.js`、`reminders.test.js`、`features.test.js`（回收站/搜索/统计/设置 ui/missed 窗口）、`achievements.test.js`（对账/只读保护/v4 迁移/`achievementRef`/去提醒字段/统计与搜索过滤）、`puzzle.test.js`（`completedAt` 锚点、跨午夜裁剪、三层覆盖顺序、色温取色、周/月/年形态与导出模型），共用 `test/helpers.js`。
+- 测试文件：`test/api.test.js`、`backup-route.test.js`、`store.test.js`、`dates.test.js`、`reminders.test.js`、`features.test.js`（回收站/搜索/统计/设置 ui/missed 窗口）、`achievements.test.js`（对账/只读保护/v4 迁移/`achievementRef`/去提醒字段/统计与搜索过滤）、`puzzle.test.js`（`completedAt` 锚点、跨午夜裁剪、三层覆盖顺序、色温取色、周/月/年形态与导出模型）、`v17.test.js`（完成→取消完成的提醒复活、整表目标编辑、情绪 `other` 计分、health 健康摘要）、`readonly.test.js`（独立进程：高版本 schema 只读、写入 503 且文件不变）、`health-locked.test.js`（独立进程：损坏隔离后的 health 提示），共用 `test/helpers.js`。
 - 界面冒烟：用无头 Edge + CDP（临时 `--user-data-dir` 与临时 `MOSAIC_DATA_DIR`），启动 `startServer(0)` 后验证页面加载、统计切换、搜索、回收站恢复等；不要碰真实 `data/`。
 - 已知环境坑：DSH 低完整性子进程里 Electron 可能崩；不要从 DSH 直接启动打包 exe。无头 Edge 冒烟需要能正常启动浏览器的普通环境。
 
@@ -104,5 +104,5 @@ node server.js           # 纯后端调试，浏览器打开 http://127.0.0.1:87
 - 文案克制：界面自解释，不写多余解释文字（见 [ART-DIRECTION.md](ART-DIRECTION.md) 1.1）。
 - 删除统一走确认弹窗；现在后端是软删除（进回收站 30 天），界面删除后可在侧栏「回收站」恢复。
 - 不引入新依赖、不加构建步骤；前端原生 ES 模块。
-- 成就记录只在日历与拼图出现，今日/搜索/统计/提醒一律排除；它是派生只读数据，不要在任何 routes 里手工增改，统一走 `syncAchievements()` 对账。
+- 成就记录只在日历（金色只读条）与 MOSAIC 时间砖带视图出现，今日/搜索/统计/提醒一律排除；它是派生只读数据，不要在任何 routes 里手工增改，统一走 `syncAchievements()` 对账。
 - 数据只存本地，不发任何网络请求（AI 接入需另立设计与用户授权，见 CHANGELOG 1.2 之后的计划）。

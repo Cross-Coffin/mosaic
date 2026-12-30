@@ -169,6 +169,15 @@ function collectReminders(nowMs = Date.now()) {
           changed = true;
           continue;
         }
+        // 轨道关闭后不应残留可触发状态（如外部改数据 / 旧版本遗留）：统一归为 off
+        if (!t.enabled) {
+          if (t.status === 'scheduled' || t.status === 'ringing' || t.status === 'missed') {
+            t.status = 'off';
+            t.nextAt = null;
+            changed = true;
+          }
+          continue;
+        }
         if (deferredToday) {
           // 今日延期 = 今天不提醒：不响铃、不进队列；已响的停掉，未来排程保留到明天
           if (t.status === 'ringing') { t.status = 'stopped'; t.nextAt = null; changed = true; }
@@ -197,6 +206,14 @@ function collectReminders(nowMs = Date.now()) {
           ev.reminderStatus = 'stopped';
           ev.reminderNextAt = null;
           changed = true;
+          continue;
+        }
+        if (!ev.reminderEnabled) {
+          if (ev.reminderStatus === 'scheduled' || ev.reminderStatus === 'ringing' || ev.reminderStatus === 'missed') {
+            ev.reminderStatus = 'off';
+            ev.reminderNextAt = null;
+            changed = true;
+          }
           continue;
         }
         if (deferredToday) {

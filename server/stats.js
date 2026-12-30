@@ -106,7 +106,8 @@ function computeStats(days = 30) {
       days: g.days,
       events: g.events,
       completionRate: g.events ? Math.round((g.completed / g.events) * 100) : 0,
-      score: MOOD_SCORE[g.mood] || 0,
+      // 「其他」不是一种可度量情绪，没有分值（null），不能当 0 分拉低整体均值
+      score: Object.prototype.hasOwnProperty.call(MOOD_SCORE, g.mood) ? MOOD_SCORE[g.mood] : null,
     }))
     .sort((a, b) => b.days - a.days);
 

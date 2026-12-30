@@ -59,7 +59,9 @@ function renderCalendar() {
   $('#cal-sub').textContent = `${year}年${month + 1}月`;
   const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
   const first = new Date(year, month, 1);
-  const startDow = first.getDay();
+  // 周起始日跟随设置：0=周日 1=周一（缺省或脏数据按周一）
+  const weekStart = state.settings && state.settings.weekStart === 0 ? 0 : 1;
+  const startDow = (first.getDay() - weekStart + 7) % 7;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const monthEndDs = fmtDate(new Date(year, month, daysInMonth));
   const monthStartDs = fmtDate(first);
@@ -67,7 +69,8 @@ function renderCalendar() {
   const monthCount = state.events.filter((e) => !e.achievementKind && eventStartDay(e) <= monthEndDs && eventEndDay(e) >= monthStartDs).length;
   $('#cal-count').textContent = `${monthCount} 项安排`;
 
-  const dow = ['日', '一', '二', '三', '四', '五', '六'];
+  const dowNames = ['日', '一', '二', '三', '四', '五', '六'];
+  const dow = Array.from({ length: 7 }, (_, i) => dowNames[(i + weekStart) % 7]);
   let head = dow.map((w) => `<div class="dow">${w}</div>`).join('');
 
   const totalCells = startDow + daysInMonth;

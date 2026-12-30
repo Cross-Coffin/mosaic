@@ -16,3 +16,5 @@ html, body { background: transparent !important; background-color: transparent !
 .alarm-quest { flex-wrap: nowrap; gap: 10px; }
 .alarm-quest-bricks i { width: 14px; }
 .alarm-snooze-row { flex-wrap: nowrap; }
+.alarm-error { margin: 8px 0 0; padding: 7px 10px; border-radius: 10px; background: #fff1ef; color: #c0392b; font-size: 12px; line-height: 1.45; font-weight: 600; }
+.alarm-error[hidden] { display: none; }

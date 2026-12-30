@@ -190,34 +190,20 @@ async function saveGoal() {
   const title = $('#goal-title').value.trim();
   if (!title) { toast('请填写目标标题'); return; }
   const items = getMsBuilderItems();
-  const milestones = items.map((it) => it.title);
   try {
     if (state.editingGoalId) {
-      const gid = state.editingGoalId;
-      const g = state.goals.find((x) => x.id === gid);
-      const existing = (g && g.milestones) || [];
-      await api('PUT', '/goals/' + gid, {
+      // 目标字段与里程碑整表一次提交：后端在同一请求内校验并增 / 改 / 删，不会出现改一半的中间态
+      await api('PUT', '/goals/' + state.editingGoalId, {
         title, description: $('#goal-description').value, deadline: $('#goal-deadline').value,
         type: $('#goal-type').value,
+        milestones: items.map((it) => (it.id ? { id: it.id, title: it.title } : { title: it.title })),
       });
-      // 里程碑按 id 对比：改名的 PUT（后端部分更新会保留 done / due）、新增的 POST、删掉的 DELETE
-      const keep = new Set(items.filter((it) => it.id).map((it) => it.id));
-      for (const it of items) {
-        if (!it.id) { await api('POST', `/goals/${gid}/milestones`, { title: it.title }); continue; }
-        const prev = existing.find((m) => m.id === it.id);
-        if (prev && prev.title !== it.title) {
-          await api('PUT', `/goals/${gid}/milestones/${it.id}`, { title: it.title });
-        }
-      }
-      for (const m of existing) {
-        if (!keep.has(m.id)) await api('DELETE', `/goals/${gid}/milestones/${m.id}`);
-      }
       toast('已更新');
     } else {
       await api('POST', '/goals', {
         title, description: $('#goal-description').value, deadline: $('#goal-deadline').value,
         type: $('#goal-type').value,
-        milestones: milestones.map((t) => ({ title: t })),
+        milestones: items.map((it) => ({ title: it.title })),
       });
       toast('已创建');
     }

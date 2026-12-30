@@ -64,6 +64,10 @@
 
     <!-- 主内容 -->
     <main class="main">
+      <!-- 数据健康提示：仅当 /api/health 报告只读保护或数据资源被隔离时才显示 -->
+      <div class="data-health-banner" id="data-health-banner" role="alert" hidden>
+        <span class="data-health-text" id="data-health-text"></span>
+      </div>
       <!-- 今日视图 -->
       <section class="view active" id="view-today">
         <header class="view-head">

@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { sendJson } = require('../http');
-const { SCHEMA_VERSION } = require('../store');
+const { SCHEMA_VERSION, getDataHealth, isReadOnly, getReadOnlyReason } = require('../store');
 
 const INSTANCE_ID = crypto.randomUUID();
 let version = '0.0.0';
@@ -23,6 +23,11 @@ function getHealthInfo() {
     version,
     schemaVersion: SCHEMA_VERSION,
     instanceId: INSTANCE_ID,
+    // 数据健康摘要（只含 schema 版本、锁定的数据文件名等元信息，不含任何用户数据）：
+    // 前端首屏据此提示「只读保护 / 部分数据被隔离」，Electron 握手仍只比对 appId + version
+    readOnly: isReadOnly(),
+    readOnlyReason: getReadOnlyReason(),
+    dataHealth: getDataHealth(),
   };
 }
 

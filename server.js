@@ -11,7 +11,7 @@
 'use strict';
 
 const http = require('http');
-const { DATA_DIR } = require('./server/store');
+const { DATA_DIR, isReadOnly, getReadOnlyReason } = require('./server/store');
 const { sendJson, serveStatic, parseRoute, applySecurityHeaders } = require('./server/http');
 const routes = require('./server/routes');
 const { getHealthInfo } = routes.health;
@@ -44,6 +44,10 @@ async function handleRequest(req, res) {
 
     const handler = routes[seg[1]];
     if (handler) {
+      // 只读保护：数据 schema 高于当前程序时，所有写请求在进入路由前统一拒绝（不修改任何文件）
+      if (method !== 'GET' && method !== 'HEAD' && isReadOnly()) {
+        return sendJson(res, 503, { error: `${getReadOnlyReason()}。当前为只读保护，未写入任何数据；请升级 Mosaic 后再修改` });
+      }
       const handled = await handler({
         method,
         id: seg[2] || null,

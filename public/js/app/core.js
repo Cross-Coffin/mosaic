@@ -6,6 +6,7 @@ const state = {
   moods: [],
   settings: {},
   stats: null,
+  health: null, // /api/health：只读保护、数据资源隔离等健康摘要
   currentView: 'today',
   calAnchor: new Date(), // 日历当前月份锚点
   selectedMood: null,
