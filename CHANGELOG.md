@@ -2,6 +2,21 @@
 
 本项目的显著变更记录在此。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.0.7] - 2026-12-30
+
+音量滑轨改为无级 1% 步进，滑块与轨道视觉收细。
+
+### 调整
+
+- `#alarm-volume` / `#achievement-volume` 的 `step` 从 5 改为 1，拖动/方向键均可逐 1% 微调；`syncSettingsUI()` 用 `--vol-pct` 配合 `calc()` 让渐变填充边缘对齐滑块中心。
+- `.vol-slider` 轨道 6px→8px、滑块 20px/4px 彩环→16px/3px 彩环，悬停与按下轻微放大，去掉笨重感。
+- 文档同步：`docs/ART-DIRECTION.md`；`test/volume-slider.test.js` 增加无级步进与填充对齐断言。
+
+### 验证
+
+- `npm run check` 105 项全绿 + 密钥扫描。
+- 无头 Edge + CDP 实测：滑块设 37% 后数值同步 37%、松手 `settings.ui.alarmVolume = 37` 落盘，截图确认填充与滑块中心对齐。
+
 ## [2.0.6] - 2026-12-30
 
 修复设置里音量滑块拖不动、一拖就弹回旧值的问题。
