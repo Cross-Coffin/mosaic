@@ -1,11 +1,13 @@
 /* Mosaic · 重复日程：事件弹窗里的重复字段（与「开始 / 结束」同款两列）+ 今日调整条 */
 .ev-repeat { margin-top: 0; }
-/* 未选重复时截止日列只占位不显示，让「重复」保持半栏宽、不与整行输入抢视线 */
-.ev-repeat-until.is-off { visibility: hidden; pointer-events: none; }
-.ev-repeat-weekdays { display: flex; align-items: center; gap: 6px; margin-top: -6px; margin-bottom: 10px; }
+/* 未选重复时截止日列隐藏，「重复」拉通整行；选了重复再分两列（重复 / 截止日） */
+.ev-repeat-until.is-off { display: none; }
+.ev-repeat-row:has(.ev-repeat-until.is-off) > div:first-child { flex: 1 1 100%; }
+/* 星期砖片：七枚等宽铺满整行，与上方下拉同宽 */
+.ev-repeat-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: -6px; margin-bottom: 10px; }
 .ev-repeat-weekdays[hidden] { display: none; }
 .ev-repeat-weekdays button {
-  width: 34px; height: 32px; flex: none; padding: 0; display: grid; place-items: center;
+  width: auto; height: 34px; padding: 0; display: grid; place-items: center;
   border-radius: 8px; border: 1px solid #e2e5ef; background: #fbfcff;
   color: #5b6172; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
   transition: background .14s, border-color .14s, color .14s, box-shadow .14s;
