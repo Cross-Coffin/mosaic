@@ -165,7 +165,7 @@ test('覆盖顺序：普通 < 里程碑暖金 < 目标亮金；同层按完成�
   assert.deepEqual(tipG1, ['达成目标 · G', '完成时间 12月30日 09:00', '所属目标 终极目标']);
 });
 
-test('周视角：7 行横条零间隙紧贴成连续横带，色块满行高直接拼接堆叠、分钟精确落位', async () => {
+test('周视角：7 行横条零间隙紧贴，1 小时事件块保持正方形（块高 = 行高 = 小时宽）', async () => {
   const { buildPuzzleModel } = await load();
   const model = buildPuzzleModel({
     range: 'week', now: NOW, width: 960,
@@ -183,12 +183,15 @@ test('周视角：7 行横条零间隙紧贴成连续横带，色块满行高直
   const r1 = model.shapes.find((s) => s.role === 'block' && s.id === 'e1');
   const r2 = model.shapes.find((s) => s.role === 'block' && s.id === 'e2');
   assert.equal(r1.h, lanes[0].h); // 色块满行高，纵向无缝堆叠
+  assert.ok(Math.abs(r1.w - r1.h) < 1e-9, '周 1h 事件块宽 = 高（正方形）');
+  assert.ok(Math.abs(r2.w - r2.h) < 1e-9);
+  assert.ok(Math.abs(lanes[0].w / lanes[0].h - 24) < 1e-9, '每行 24 个正方形单位');
   assert.ok(Math.abs(r2.y - (r1.y + r1.h)) < 1e-9); // 相邻日色块纵向直接堆叠
   const plotH = lanes[6].y + lanes[6].h - lanes[0].y;
-  assert.ok(Math.abs(lanes[0].w / plotH - 6 / 5) < 1e-9, '周色块面宽:高 = 6:5');
+  assert.ok(Math.abs(lanes[0].w / plotH - 24 / 7) < 1e-9, '整体比例由 24×7 正方形网格自然决定');
 });
 
-test('月视角：四周 2×2 之间也完全无缝贴成一整块 6:5 马赛克面，左右外轴各标 14 天、每事件一块', async () => {
+test('月视角：四周 2×2 完全无缝贴合，事件块保持正方形、左右外轴各标 14 天、每事件一块', async () => {
   const { buildPuzzleModel } = await load();
   const events = [
     { id: 'w1', title: '第一周事件', completed: true, completedAt: localIso(2026, 12, 5, 10, 30) },
@@ -227,7 +230,7 @@ test('月视角：四周 2×2 之间也完全无缝贴成一整块 6:5 马赛克
   }
   const slabW = byDs['2026-12-10'].x + byDs['2026-12-10'].w - byDs['2026-12-03'].x;
   const slabH = byDs['2026-12-23'].y + byDs['2026-12-23'].h - byDs['2026-12-03'].y;
-  assert.ok(Math.abs(slabW / slabH - 6 / 5) < 1e-9, '月色块矩阵整体宽:高 = 6:5');
+  assert.ok(Math.abs(slabW / slabH - 48 / 14) < 1e-9, '月整体比例由 48×14 正方形网格自然决定（不锁 6:5）');
 
   // 每个事件一块且精确落在所属周象限与分钟位置
   const bw1 = model.shapes.find((s) => s.role === 'block' && s.id === 'w1');
@@ -236,11 +239,12 @@ test('月视角：四周 2×2 之间也完全无缝贴成一整块 6:5 马赛克
   assert.equal(bw1.y, byDs['2026-12-05'].y);
   assert.equal(bw4.y, byDs['2026-12-28'].y);
   assert.ok(Math.abs(bw1.w - byDs['2026-12-05'].w / 24) < 1e-6);
+  assert.ok(Math.abs(bw1.w - bw1.h) < 1e-9 && Math.abs(bw4.w - bw4.h) < 1e-9, '月 1h 事件块为正方形');
   const hourW4 = byDs['2026-12-28'].w / 24;
   assert.ok(Math.abs(bw4.x - (byDs['2026-12-28'].x + (22 + 50 / 60) * hourW4)) < 1e-6); // 23:50 完成 → 左缘 22:50
 });
 
-test('年视角：12 个月块零缝拼成一整块 6:5 马赛克面，颗粒度仍是事件级色块、不按天合并且不漏月末', async () => {
+test('年视角：12 个月块零缝拼成马赛克面且事件块为正方形，颗粒度精确到事件、不按天合并且不漏月末', async () => {
   const { buildPuzzleModel } = await load();
   const events = [
     { id: 'm3d10a', title: '3/10 早', completed: true, completedAt: localIso(2026, 3, 10, 8, 10) },
@@ -271,6 +275,7 @@ test('年视角：12 个月块零缝拼成一整块 6:5 马赛克面，颗粒度
     assert.ok(Math.abs(b.y - lane310.y) < 1e-9);
     assert.ok(Math.abs(b.h - lane310.h) < 1e-9);
     assert.ok(b.w < lane310.w / 10); // 块宽约为 1 小时（横条宽的 1/24），不是整行宽
+    assert.ok(Math.abs(b.w - b.h) < 1e-9, '年视角 1h 事件块同样为正方形（w = h）');
   }
 
   // 月末 29/30/31 日各有独立 lane 且紧贴续行，一天不丢
@@ -284,7 +289,7 @@ test('年视角：12 个月块零缝拼成一整块 6:5 马赛克面，颗粒度
   assert.ok(Math.abs(l29.y - (l30.y - l30.h)) < 1e-6);
   assert.ok(Math.abs(l30.y - (l31.y - l31.h)) < 1e-6);
 
-  // 月与月之间零月份缝：1 月右列右缘紧贴 2 月左列左缘，3 月底部紧贴 4 月顶部；整体色块面宽:高 = 6:5
+  // 月与月之间零月份缝：1 月右列右缘紧贴 2 月左列左缘；3 月下半月不满 16 行处由 filler 无缝补齐、紧贴 4 月顶部
   const lanes = model.shapes.filter((s) => s.role === 'lane');
   const janLanes = lanes.filter((l) => l.ds.startsWith('2026-01-'));
   const febLanes = lanes.filter((l) => l.ds.startsWith('2026-02-'));
@@ -292,13 +297,17 @@ test('年视角：12 个月块零缝拼成一整块 6:5 马赛克面，颗粒度
   const janRight = Math.max(...janLanes.map((l) => l.x + l.w));
   const febMinX = Math.min(...febLanes.map((l) => l.x));
   assert.ok(Math.abs(janRight - febMinX) < 1e-6, '1月与2月之间零水平月份缝');
-  const marBottom = l31.y + l31.h;
   const aprTop = Math.min(...aprLanes.map((l) => l.y));
-  assert.ok(Math.abs(marBottom - aprTop) < 1e-6, '3月与4月之间零垂直月份缝');
+  const marFiller = model.shapes.find((s) => s.role === 'filler' && Math.abs(s.x - l31.x) < 1e-6 && Math.abs(s.y - (l31.y + l31.h)) < 1e-6);
+  assert.ok(marFiller, '3 月右半短行下方有无缝隙底色 filler');
+  assert.ok(Math.abs((marFiller.y + marFiller.h) - aprTop) < 1e-6, 'filler 底边紧贴 4 月顶部，零垂直月份缝');
+  const l316 = lanes.find((l) => l.ds === '2026-03-16');
+  assert.ok(Math.abs((l316.y + l316.h) - aprTop) < 1e-6, '3 月上半月末行底边同样紧贴 4 月顶部');
   const allL = Math.min(...lanes.map((l) => l.x));
   const allR = Math.max(...lanes.map((l) => l.x + l.w));
   const allB = Math.max(...lanes.map((l) => l.y + l.h));
-  assert.ok(Math.abs((allR - allL) / (allB - lanes[0].y) - 6 / 5) < 1e-9, '年色块矩阵整体宽:高 = 6:5');
+  const allT = Math.min(...lanes.map((l) => l.y));
+  assert.ok(Math.abs((allR - allL) / (allB - allT) - 144 / 64) < 1e-9, '年整体比例由 3×48 : 4×16 正方形网格自然决定');
 
   // 平年 2 月无 29 日；1–12 月完整 365 天 lane；未来年事件不画
   assert.ok(!model.shapes.some((s) => s.ds === '2026-02-29'));
@@ -319,11 +328,19 @@ test('年视角闰年 2 月 29 日也精确到事件色块', async () => {
 test('画布边界：周/月/年屏幕与导出模型所有 lane 与色块均完整落在 viewBox 内不被裁切', async () => {
   const { buildPuzzleModel } = await load();
   const now = new Date('2026-12-30T12:00:00');
+  const sqEvents = [
+    { id: 'sq1', title: 's1', completed: true, completedAt: localIso(2026, 12, 29, 9, 23) },
+    { id: 'sq2', title: 's2', completed: true, completedAt: localIso(2026, 6, 15, 14, 7) },
+    { id: 'sq3', title: 's3', completed: true, completedAt: localIso(2026, 3, 3, 22, 51) },
+  ];
   const textWidth = (t) => Array.from(t.text).reduce((s, ch) => s + (ch.charCodeAt(0) > 255 ? t.size : t.size * 0.56), 0);
   for (const range of ['week', 'month', 'year']) {
     for (const w of [320, 480, 900, 1200]) {
       for (const forExport of [false, true]) {
-        const model = buildPuzzleModel({ range, now, width: w, events: [], moods: [], goals: [], forExport });
+        const model = buildPuzzleModel({ range, now, width: w, events: sqEvents, moods: [], goals: [], forExport });
+        for (const r of model.shapes.filter((s) => s.role === 'block')) {
+          assert.ok(Math.abs(r.w - r.h) < 1e-6, `${range}@${w}${forExport ? '(export)' : ''} 1h 事件块不是正方形: w=${r.w} h=${r.h}`);
+        }
         const rects = model.shapes.filter((r) => r.role === 'lane' || r.role === 'block');
         for (const r of rects) {
           assert.ok(r.x >= -1e-6 && r.x + r.w <= model.width + 1e-6, range + ' lane/block 超出右边界: ' + (r.x + r.w) + ' > ' + model.width);
