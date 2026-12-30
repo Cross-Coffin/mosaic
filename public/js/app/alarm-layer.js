@@ -33,7 +33,7 @@ let reminderEngineStarted = false;
 
 function renderAlarmQuest() {
   const t = todayStr();
-  const todayAll = state.events.filter((e) => eventOnDate(e, t) && !isDeferredOn(e, t));
+  const todayAll = state.events.filter((e) => !e.achievementKind && eventOnDate(e, t) && !isDeferredOn(e, t));
   const total = todayAll.length;
   const done = todayAll.filter((e) => e.completed).length;
   const slots = total > 0 ? Math.min(6, total) : 3;

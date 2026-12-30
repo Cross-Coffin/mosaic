@@ -39,7 +39,7 @@ test('GET /api/backup 导出当前数据，并带 warnings 说明隔离状态', 
   const r = await call('GET');
   assert.equal(r.status, 200);
   assert.equal(r.body.format, 'mosaic-backup');
-  assert.equal(r.body.schemaVersion, 3);
+  assert.equal(r.body.schemaVersion, storeMod.SCHEMA_VERSION);
   assert.equal(r.body.warnings.length, 1);
   assert.match(r.body.warnings[0], /events\.json/);
   assert.deepEqual(r.body.data.events, []);

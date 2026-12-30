@@ -58,6 +58,7 @@ npm run dist                          # 打包（见 docs/RELEASE.md）
 6. **不改写已发布历史**：已打 tag 的提交只读；修复走新提交。
 7. **文案克制**：遵守 [docs/ART-DIRECTION.md](docs/ART-DIRECTION.md) 1.1 节——界面自解释，不写多余解释文字。
 8. **测试不碰真实数据**：只用临时 `MOSAIC_DATA_DIR`，不碰 `data/` 与 `mosaic_demo/`。
+9. **Git 自动提交（用户已长期授权）**：本仓库改动完成并验证后可按 [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md) 自动切分支、提交、`--no-ff` 合回 `main` 并删分支；按改动大小自动定版号（新功能 minor、修缺陷 patch、破坏性变更 major，用户指定版号时从用户）同步 `package.json`（与 `package-lock.json`）和 `CHANGELOG.md`，发版提交 `chore(release): vX.Y.Z` 并打附注 tag `vX.Y.Z`。`git push`、远端 Release 仍需用户明确要求。
 
 ## 运行环境坑（完整清单见 docs/DEVELOPMENT.md）
 
@@ -65,5 +66,5 @@ npm run dist                          # 打包（见 docs/RELEASE.md）
 - `E:\DS\WORK` 带 Low Mandatory Level：exe 需显式 Medium 标签（`icacls <exe> /setintegritylevel Medium`），否则托盘图标不出现。
 - 端口 8730 被占时 `main.js` 先握手 `/api/health`：仅同版本 Mosaic 才复用；其它程序或不同版本依次尝试 8730–8750，全部失败弹窗退出。提醒轮询校验 `X-Mosaic-Instance`。
 - Windows 11 Build 26300 上 Chromium 沙箱会让渲染进程启动即崩溃（空白窗口）：`main.js` 仅对该构建号追加 `--no-sandbox`，其它构建靠「首次加载前崩溃 → 自动带 `--no-sandbox` 重启一次」兜底。不要移除这套逻辑；`MOSAIC_FORCE_SANDBOX=1` 可验证回退路径。
-- 测试版 `mosaic_demo/` 与开发版 `release/win-unpacked/` 分离，仅在用户要求时同步并重新签名。
+- 开发版 `release/win-unpacked/` 与测试分发版 `mosaic_demo/` 分离：开发版改完 `public/`、`server/` 等代码即可重打 `resources/app.asar` 覆盖更新（先关运行中的开发版 Mosaic，不碰其 `data/`，无需签名）；仅测试分发版 `mosaic_demo/` 需用户明确要求才同步，并走 `docs/RELEASE.md` 第 3 节签名流程。
 - 文档与代码冲突时，以代码与测试为准，并顺手修正文档。

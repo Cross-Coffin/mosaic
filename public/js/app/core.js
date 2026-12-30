@@ -16,8 +16,7 @@ const state = {
   editingMilestone: null, // { goalId, milestoneId }
   conflictCache: [], // 当前编辑事件与现有事件的冲突
   statsDays: 30, // 统计时间范围：7 / 30 / 90 / 0(全部)
-  mosaicRange: 'month', // 拼图周期：week / month / year（不持久化）
-  mosaicAnchor: new Date(), // 拼图当前周期锚点
+  mosaicRange: 'week', // MOSAIC 拼图视角：week(近7天) / month(近28天) / year(当年至今)，独立滚动不持久化
   trashItems: [],
 };
 

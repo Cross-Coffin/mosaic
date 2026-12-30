@@ -23,7 +23,7 @@ npm run dist           # electron-builder，win.target = dir
 
 - `build.files`：`main.js`、`preload.js`、`server.js`、`server/**`、`public/**`、`package.json`；`extraFiles`：`build/启动Mosaic.bat` → 根目录。
 - `asar: true`，`win.icon = build/icon.ico`，`appId = com.mosaic.app`。
-- **只改了 `public/**`、`server/**` 等应用代码、没有重打 exe 时**，可只重打 `resources/app.asar`（用 `@electron/asar` 的 `createPackage`，源目录需含 `main.js`、`preload.js`、`server.js`、`server/`、`public/`、`package.json`）。开发版没有 fuses / asar 完整性校验，替换即生效。重打前先关闭正在运行的 Mosaic。
+- **只改了 `public/**`、`server/**` 等应用代码、没有重打 exe 时**，可只重打 `resources/app.asar`（用 `@electron/asar` 的 `createPackage`）：先把 `main.js`、`preload.js`、`server.js`、`package.json` 这 4 个文件和 `server/`、`public/` 两个目录拷进独立临时目录作为打包源目录（不要直接拿仓库根目录打包，否则会把 `node_modules/`、`.git/`、`release/` 一并塞进去），生成后全量解包比对哈希再覆盖目标 `app.asar`。开发版没有 fuses / asar 完整性校验，替换即生效。重打前先关闭正在运行的 Mosaic，不动其 `data/`。
 - 开发版与用户正在用的测试分发版 `E:\DS\WORK\mosaic_demo` 分离：**不要**把开发版改动直接同步进测试版；用户要求同步时走第 3 节的签名流程。
 
 ## 3. 加固分发版（fuses + asar 完整性 + 自签名）
