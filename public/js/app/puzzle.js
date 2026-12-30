@@ -1,8 +1,9 @@
 // Mosaic · MOSAIC 纯色块拼图（纯函数层：视角、归块、分层配色、几何与 SVG；不触碰 DOM）
 // 规则见 docs/ART-DIRECTION.md：仅 completed 事件，一事件一块，[completedAt−1h, completedAt) 分钟精确落位；
 // 普通完成 < 里程碑暖金 < 目标亮金三层叠放；普通块颜色取完成日最后一次情绪打卡的七色色温。
-// 视角拼接：周 = 7 行零间隙连续横带；月 = 最近 28 天拆成四周，四周周带拼成 2×2 四宫格；
-// 年 = 12 个自然月块拼接（每块仍是 2×2 四宫格周带，月末 29–31 日紧贴续行），全程精确到事件、绝不按天合并。
+// 视角拼接（色块矩阵内部零宫格缝、零月份缝，整体拼图面宽:高 ≈ 6:5）：
+// 周 = 7 行紧贴连续色块面；月 = 最近 28 天四周按 2×2 直接贴合成一整块 14 行色块面（外侧左右各标 14 天）；
+// 年 = 12 个月块直接无缝拼成 3×4 一整块（每月左右两半 1..mid / mid+1..dim 各贴满半幅高度），全程精确到事件、绝不按天合并。
 
 export const TEMP_MOODS = [
   { key: 'calm', label: '平静', color: '#c3d1c0' },
@@ -235,7 +236,7 @@ function translateShape(s, dx, dy) {
 }
 
 // 核心最小单元：一段连续日期画成「零间隙紧贴」的周横条（每行 h = rowH，色块满行高，相邻色块直接拼接/堆叠）
-function drawWeekStrip(shapes, blocks, stripDays, x, y, plotW, rowH) {
+function drawWeekStrip(shapes, blocks, stripDays, x, y, plotW, rowH, showGuides = true) {
   const stripH = stripDays.length * rowH;
   const rowIndex = new Map(stripDays.map((d, i) => [d.ds, i]));
   for (let i = 0; i < stripDays.length; i++) {
@@ -246,7 +247,7 @@ function drawWeekStrip(shapes, blocks, stripDays, x, y, plotW, rowH) {
     }));
   }
   const hourW = plotW / 24;
-  for (const h of [6, 12, 18]) {
+  for (const h of (showGuides ? [6, 12, 18] : [])) {
     const gx = x + h * hourW;
     shapes.push(lineShape({ x1: gx, x2: gx, y1: y, y2: y + stripH, stroke: PALETTE.guide, strokeWidth: 1, role: 'guide' }));
   }
@@ -265,37 +266,41 @@ function drawWeekStrip(shapes, blocks, stripDays, x, y, plotW, rowH) {
   return stripH;
 }
 
-// 周：最近 7 天，7 行紧贴成一条完整横带
+const MOSAIC_ASPECT = 6 / 5; // 色块矩阵主体 宽:高 ≈ 6:5（偏方厚砖，不细长）
+
+// 周：最近 7 天 7 行零间隙紧贴成一块 6:5 色块面
 function buildWeekBody(info, blocks, width, big) {
   const W = Math.max(320, Math.round(width));
   const narrow = W < 560;
-  const gutter = big ? 108 : (narrow ? 50 : 86);
-  const right = big ? 26 : 16;
-  const top = big ? 36 : 30;
-  const bottom = big ? 20 : 14;
-  const rowH = big ? 56 : (narrow ? 32 : 40);
+  const gutter = big ? 104 : (narrow ? 48 : 80);
+  const right = big ? 16 : 12;
+  const top = big ? 30 : 26;
+  const bottom = big ? 14 : 10;
   const plotX = gutter;
   const plotW = W - gutter - right;
-  const height = top + info.days.length * rowH + bottom;
+  const plotH = plotW / MOSAIC_ASPECT;
+  const rowH = plotH / info.days.length;
+  const height = top + plotH + bottom;
 
   const shapes = [];
   const texts = [];
-  drawWeekStrip(shapes, blocks, info.days, plotX, top, plotW, rowH);
+  drawWeekStrip(shapes, blocks, info.days, plotX, top, plotW, rowH, true);
 
   const hourW = plotW / 24;
-  for (const h of [0, 3, 6, 9, 12, 15, 18, 21, 24]) {
+  const hourMarks = W < 680 ? [0, 6, 12, 18, 24] : [0, 3, 6, 9, 12, 15, 18, 21, 24];
+  for (const h of hourMarks) {
     texts.push(textShape({
-      x: plotX + h * hourW, y: top - 10, text: `${h}:00`,
-      size: big ? 12 : 10.5, fill: PALETTE.axis,
+      x: plotX + h * hourW, y: top - 9, text: `${h}:00`,
+      size: big ? 11.5 : 10, fill: PALETTE.axis,
       anchor: h === 0 ? 'start' : h === 24 ? 'end' : 'middle', role: 'axis',
     }));
   }
   info.days.forEach((d, i) => {
     const y = top + i * rowH + rowH / 2;
     texts.push(textShape({
-      x: plotX - (big ? 12 : 8), y: y + (big ? 4 : 3.5),
+      x: plotX - (big ? 10 : 8), y: y + (big ? 4 : 3.5),
       text: narrow ? `${d.month}/${d.day}` : `${d.month}/${d.day} 周${WEEK_CN[d.weekday]}`,
-      size: big ? 12 : 11, fill: d.isToday ? PALETTE.axisStrong : PALETTE.axis,
+      size: big ? 12 : (narrow ? 10 : 11), fill: d.isToday ? PALETTE.axisStrong : PALETTE.axis,
       anchor: 'end', weight: d.isToday ? 600 : 400, role: 'day-label', ds: d.ds,
     }));
   });
@@ -303,112 +308,109 @@ function buildWeekBody(info, blocks, width, big) {
   return { width: W, height, shapes, texts };
 }
 
-// 月：最近 28 天拆成连续四周，把 4 张周横条 mosaic 直接拼成 2×2 四宫格（左上第1周、右上第2周、左下第3周、右下第4周）
+// 月：最近 28 天拆成四周，左上第1周、右上第2周、左下第3周、右下第4周；
+// 四宫格之间零间隙（colGap = 0、rowGap = 0）拼成一整块 14 行 × 两列色块面，外轮廓宽:高 = 6:5。
+// 逐日标签全部放在外侧：左列 14 天标在左轴，右列 14 天标在右轴，矩阵内部与中间接缝处不写任何文字。
 function buildMonthBody(info, blocks, width, big) {
   const W = Math.max(320, Math.round(width));
   const narrow = W < 560;
-  const rightPad = big ? 24 : 12;
-  const colGap = big ? 44 : (narrow ? 14 : 26);
-  const rowGap = big ? 46 : (narrow ? 30 : 34);
-  const gutter = big ? 50 : (narrow ? 30 : 36);
-  const headerH = big ? 24 : 20;
-  const axisH = big ? 22 : 17;
-  const topPad = 8;
-  const rowH = big ? 30 : (narrow ? 17 : 22);
-  const plotW = (W - rightPad - 2 * gutter - colGap) / 2;
-  const quadH = headerH + 7 * rowH + axisH;
-  const height = topPad + quadH * 2 + rowGap;
+  const gutter = big ? 54 : (narrow ? 34 : 42);
+  const rightPad = gutter;
+  const top = big ? 30 : 26;
+  const bottom = big ? 12 : 10;
+  const plotX = gutter;
+  const plotW = W - gutter - rightPad;
+  const halfW = plotW / 2;
+  const plotH = plotW / MOSAIC_ASPECT;
+  const rowH = plotH / 14;
+  const height = top + plotH + bottom;
 
   const shapes = [];
   const texts = [];
+  const leftDays = [];
+  const rightDays = [];
   for (let q = 0; q < 4; q++) {
     const stripDays = info.days.slice(q * 7, q * 7 + 7);
     if (!stripDays.length) continue;
     const col = q % 2, r = Math.floor(q / 2);
-    const plotX = col === 0 ? gutter : 2 * gutter + colGap + plotW;
-    const quadTop = topPad + r * (quadH + rowGap);
-    const laneY = quadTop + headerH;
-    const stripH = drawWeekStrip(shapes, blocks, stripDays, plotX, laneY, plotW, rowH);
+    const quadX = plotX + col * halfW;
+    const quadTop = top + r * 7 * rowH;
+    drawWeekStrip(shapes, blocks, stripDays, quadX, quadTop, halfW, rowH, true);
+    (col === 0 ? leftDays : rightDays).push(...stripDays);
+  }
 
-    const first = stripDays[0], last = stripDays[stripDays.length - 1];
+  const labelSize = big ? 10.5 : (narrow ? 9 : 9.5);
+  leftDays.forEach((d, i) => {
     texts.push(textShape({
-      x: plotX, y: laneY - (big ? 8 : 7),
-      text: narrow
-        ? `${first.month}/${first.day}–${last.month}/${last.day}`
-        : `${first.month}/${pad2(first.day)} – ${last.month}/${pad2(last.day)}`,
-      size: big ? 12 : (narrow ? 9.5 : 10.5), fill: PALETTE.axisStrong,
-      anchor: 'start', weight: 600, role: 'quad-label',
+      x: plotX - 6, y: top + i * rowH + rowH / 2 + labelSize * 0.34,
+      text: `${d.month}/${d.day}`,
+      size: labelSize, fill: d.isToday ? PALETTE.ink : PALETTE.axis,
+      anchor: 'end', weight: d.isToday ? 600 : 400, role: 'day-label', ds: d.ds,
     }));
-    stripDays.forEach((d, i) => {
-      texts.push(textShape({
-        x: plotX - (narrow ? 5 : 6), y: laneY + i * rowH + rowH / 2 + (big ? 4 : 3.2),
-        text: `${d.month}/${d.day}`,
-        size: big ? 11 : (narrow ? 9 : 9.5), fill: d.isToday ? PALETTE.ink : PALETTE.axis,
-        anchor: 'end', weight: d.isToday ? 600 : 400, role: 'day-label', ds: d.ds,
-      }));
-    });
-    for (const h of [0, 6, 12, 18, 24]) {
-      texts.push(textShape({
-        x: plotX + (h / 24) * plotW, y: laneY + stripH + (big ? 15 : 12),
-        text: `${h}`, size: big ? 10.5 : 9.5, fill: PALETTE.axis,
-        anchor: h === 0 ? 'start' : h === 24 ? 'end' : 'middle', role: 'axis',
-      }));
-    }
+  });
+  rightDays.forEach((d, i) => {
+    texts.push(textShape({
+      x: plotX + plotW + 6, y: top + i * rowH + rowH / 2 + labelSize * 0.34,
+      text: `${d.month}/${d.day}`,
+      size: labelSize, fill: d.isToday ? PALETTE.ink : PALETTE.axis,
+      anchor: 'start', weight: d.isToday ? 600 : 400, role: 'day-label', ds: d.ds,
+    }));
+  });
+  // 顶侧时刻刻度：左半 [0,6,12,18]、右半 [6,12,18,24]，避开正中接缝
+  for (const h of [0, 6, 12, 18]) {
+    texts.push(textShape({
+      x: plotX + (h / 24) * halfW, y: top - 9, text: `${h}时`,
+      size: big ? 11 : 9.5, fill: PALETTE.axis, anchor: h === 0 ? 'start' : 'middle', role: 'axis',
+    }));
+  }
+  for (const h of [6, 12, 18, 24]) {
+    texts.push(textShape({
+      x: plotX + halfW + (h / 24) * halfW, y: top - 9, text: `${h}时`,
+      size: big ? 11 : 9.5, fill: PALETTE.axis, anchor: h === 24 ? 'end' : 'middle', role: 'axis',
+    }));
   }
   return { width: W, height, shapes, texts };
 }
 
-// 年：直接把 12 个「月视图（2×2 四宫格周带）」拼接成 3 列 × 4 行（窄屏 2 列 × 6 行）。
-// 每月四宫格为 1–7 / 8–14 / 15–21 / 22–月末；月末 29–31 日紧贴第 4 宫格续行，不丢任何一天。
-// 每块内部仍是分钟精确的一事件一色块（不按天合并成细条）；缩略格不写逐日文字以保持纯马赛克面。
+// 年：12 个自然月块按 3 列 × 4 行零月份缝直接拼成一整块 6:5 马赛克巨面。
+// 每月内部左右两半（上半月 1..mid / 下半月 mid+1..dim）左右零间隙贴合、各自行高均分填满月高，月末 29–31 日不丢。
+// 颗粒度仍是分钟精确的一事件一色块（不按天合并）；月名以极小白描边小字浮在每月左上角，不占任何缝隙。
 function buildYearBody(info, blocks, width, big) {
   const W = Math.max(320, Math.round(width));
   const year = info.year;
   const todayDs = fmtLocalDate(info.end);
   const currentMonth = info.end.getMonth();
-  const cols = W < 560 ? 2 : 3;
-  const rows = Math.ceil(12 / cols);
-  const marginX = big ? 8 : 4;
-  const colGap = big ? 36 : (W < 560 ? 14 : 26);
-  const rowGap = big ? 32 : 22;
-  const inGapX = big ? 14 : 8;
-  const miniGapY = big ? 12 : 8;
-  const headerH = big ? 24 : 20;
-  const miniRowH = big ? 6.5 : (W < 560 ? 4 : 5.5);
-  const topPad = 8;
-  const bottomPad = 10;
-
-  const cellW = (W - marginX * 2 - colGap * (cols - 1)) / cols;
-  const plotW = (cellW - inGapX) / 2;
-  const monthTileH = headerH + 7 * miniRowH + miniGapY + 10 * miniRowH;
-  const height = topPad + rows * monthTileH + (rows - 1) * rowGap + bottomPad;
+  const cols = 3, rows = 4;
+  const marginX = big ? 16 : 10;
+  const top = big ? 18 : 14;
+  const bottomPad = big ? 12 : 10;
+  const plotW = W - marginX * 2;
+  const plotH = plotW / MOSAIC_ASPECT;
+  const cellW = plotW / cols;
+  const cellH = plotH / rows;
+  const height = top + plotH + bottomPad;
 
   const shapes = [];
   const texts = [];
   for (let m = 0; m < 12; m++) {
     const col = m % cols, r = Math.floor(m / cols);
-    const tileX = marginX + col * (cellW + colGap);
-    const tileY = topPad + r * (monthTileH + rowGap);
+    const tileX = marginX + col * cellW;
+    const tileY = top + r * cellH;
     const isCurrent = m === currentMonth;
     texts.push(textShape({
-      x: tileX + cellW / 2, y: tileY + (big ? 16 : 13.5), text: `${m + 1}月`,
-      size: big ? 13 : 11.5, fill: isCurrent ? PALETTE.ink : PALETTE.axisStrong,
-      anchor: 'middle', weight: isCurrent ? 700 : 600, role: 'month-label',
+      x: tileX + 6, y: tileY + (big ? 15 : 13.5), text: `${m + 1}月`,
+      size: big ? 11.5 : 10.5, fill: isCurrent ? PALETTE.ink : PALETTE.axisStrong,
+      anchor: 'start', weight: isCurrent ? 700 : 600, role: 'month-label', halo: true,
     }));
 
     const dim = daysInMonth(year, m + 1);
-    const quads = [
-      dayRangeList(new Date(year, m, 1), 7, todayDs),
-      dayRangeList(new Date(year, m, 8), 7, todayDs),
-      dayRangeList(new Date(year, m, 15), 7, todayDs),
-      dayRangeList(new Date(year, m, 22), dim - 21, todayDs),
-    ];
-    const topY = tileY + headerH;
-    const botY = topY + 7 * miniRowH + miniGapY;
-    drawWeekStrip(shapes, blocks, quads[0], tileX, topY, plotW, miniRowH);
-    drawWeekStrip(shapes, blocks, quads[1], tileX + plotW + inGapX, topY, plotW, miniRowH);
-    drawWeekStrip(shapes, blocks, quads[2], tileX, botY, plotW, miniRowH);
-    drawWeekStrip(shapes, blocks, quads[3], tileX + plotW + inGapX, botY, plotW, miniRowH);
+    const mid = Math.floor(dim / 2);
+    const monthStart = new Date(year, m, 1);
+    const leftDays = dayRangeList(monthStart, mid, todayDs);
+    const rightDays = dayRangeList(addDays(monthStart, mid), dim - mid, todayDs);
+    const halfW = cellW / 2;
+    drawWeekStrip(shapes, blocks, leftDays, tileX, tileY, halfW, cellH / leftDays.length, false);
+    drawWeekStrip(shapes, blocks, rightDays, tileX + halfW, tileY, halfW, cellH / rightDays.length, false);
   }
   return { width: W, height, shapes, texts };
 }
@@ -438,8 +440,8 @@ export function buildPuzzleModel({ range = 'week', now = new Date(), width = 960
 
   // 导出画幅：白底 + 标题 / 日期范围 / 图例 + 拼图主体 + 计数行
   const margin = 48;
-  const headerH = 122;
-  const footerH = 52;
+  const headerH = 104;
+  const footerH = 38;
   const widthOut = base.width + margin * 2;
   const heightOut = headerH + base.height + footerH;
   const shapes = [
@@ -447,20 +449,20 @@ export function buildPuzzleModel({ range = 'week', now = new Date(), width = 960
     ...base.shapes.map((s) => translateShape(s, margin, headerH)),
   ];
   const texts = [
-    textShape({ x: margin, y: margin + 26, text: 'MOSAIC', size: 30, weight: 700, fill: PALETTE.ink, anchor: 'start', role: 'title' }),
-    textShape({ x: margin, y: margin + 54, text: info.label, size: 15, fill: PALETTE.axis, anchor: 'start', role: 'period' }),
+    textShape({ x: margin, y: margin + 24, text: 'MOSAIC', size: 26, weight: 700, fill: PALETTE.ink, anchor: 'start', role: 'title' }),
+    textShape({ x: margin + 120, y: margin + 24, text: info.label, size: 14, fill: PALETTE.axis, anchor: 'start', role: 'period' }),
     ...base.texts.map((t) => translateShape(t, margin, headerH)),
   ];
   let lx = margin;
-  const ly = margin + 76;
+  const ly = margin + 52;
   for (const item of legend) {
-    shapes.push(rectShape({ x: lx, y: ly - 10, w: 12, h: 12, rx: 3, fill: item.color, role: 'legend-chip' }));
-    texts.push(textShape({ x: lx + 18, y: ly, text: item.label, size: 13, fill: PALETTE.sub, anchor: 'start', role: 'legend-label' }));
-    lx += 30 + item.label.length * 13.5 + 14;
+    shapes.push(rectShape({ x: lx, y: ly - 8, w: 9, h: 9, rx: 2, fill: item.color, role: 'legend-chip' }));
+    texts.push(textShape({ x: lx + 13, y: ly, text: item.label, size: 11.5, fill: PALETTE.sub, anchor: 'start', role: 'legend-label' }));
+    lx += 22 + item.label.length * 11.5 + 11;
   }
   texts.push(textShape({
-    x: widthOut - margin, y: headerH + base.height + 30, text: summaryText,
-    size: 14, fill: PALETTE.sub, anchor: 'end', role: 'summary',
+    x: widthOut - margin, y: headerH + base.height + 20, text: summaryText,
+    size: 12, fill: PALETTE.sub, anchor: 'end', role: 'summary',
   }));
 
   return {
@@ -486,7 +488,8 @@ export function puzzleSvgMarkup(model, { forExport = false } = {}) {
   }
   for (const t of model.texts) {
     const wAttr = t.weight && t.weight !== 400 ? ` font-weight="${t.weight}"` : '';
-    parts.push(`<text x="${round3(t.x)}" y="${round3(t.y)}" font-size="${t.size}" fill="${t.fill}" text-anchor="${t.anchor || 'start'}"${wAttr} style="pointer-events:none;user-select:none">${escapeXml(t.text)}</text>`);
+    const haloAttr = t.halo ? ` stroke="${PALETTE.panelBg}" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round"` : '';
+    parts.push(`<text x="${round3(t.x)}" y="${round3(t.y)}" font-size="${t.size}" fill="${t.fill}" text-anchor="${t.anchor || 'start'}"${wAttr}${haloAttr} style="pointer-events:none;user-select:none">${escapeXml(t.text)}</text>`);
   }
   parts.push('</svg>');
   return parts.join('');

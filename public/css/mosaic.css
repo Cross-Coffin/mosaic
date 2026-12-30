@@ -19,7 +19,7 @@
 
 /* ---------- MOSAIC 区块 ---------- */
 .mosaic-panel { margin-bottom: 20px; }
-.mosaic-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.mosaic-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; margin-bottom: 8px; }
 .mosaic-heading { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .mosaic-heading h2 { margin-bottom: 0; letter-spacing: 0.04em; }
 .mosaic-heading h2::before { background: linear-gradient(90deg, var(--mosaic-temp-calm) 0 33%, var(--mosaic-temp-happy) 33% 66%, var(--mosaic-goal) 66% 100%); box-shadow: none; }
@@ -35,13 +35,13 @@
 .mosaic-svg { display: block; width: 100%; height: auto; }
 .mosaic-svg [data-mosaic-block] { cursor: default; }
 
-/* 图例一行、计数一行 */
-.mosaic-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; margin-top: 12px; }
-.mosaic-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 14px; font-size: 11.5px; color: var(--text-sub); }
+/* 图例与计数弱化成底部一行小字示意，把视觉重心全部让给色块矩阵 */
+.mosaic-foot { display: flex; flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
+.mosaic-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 10px; font-size: 11px; color: #9298a8; }
 .mosaic-legend:empty { display: none; }
-.mosaic-legend-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.mosaic-legend-chip { width: 10px; height: 10px; flex: none; border-radius: 2.5px; display: inline-block; }
-.mosaic-summary { font-size: 12px; color: #4b5163; font-variant-numeric: tabular-nums; }
+.mosaic-legend-item { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.mosaic-legend-chip { width: 7px; height: 7px; flex: none; border-radius: 2px; display: inline-block; }
+.mosaic-summary { font-size: 11px; color: #9298a8; font-variant-numeric: tabular-nums; }
 
 /* 悬停 tooltip（仅悬停出现，色块本身无文字/角标/描边） */
 .mosaic-tip {

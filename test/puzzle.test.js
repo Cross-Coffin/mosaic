@@ -184,9 +184,11 @@ test('周视角：7 行横条零间隙紧贴成连续横带，色块满行高直
   const r2 = model.shapes.find((s) => s.role === 'block' && s.id === 'e2');
   assert.equal(r1.h, lanes[0].h); // 色块满行高，纵向无缝堆叠
   assert.ok(Math.abs(r2.y - (r1.y + r1.h)) < 1e-9); // 相邻日色块纵向直接堆叠
+  const plotH = lanes[6].y + lanes[6].h - lanes[0].y;
+  assert.ok(Math.abs(lanes[0].w / plotH - 6 / 5) < 1e-9, '周色块面宽:高 = 6:5');
 });
 
-test('月视角：最近 28 天拆成四周 mosaic 拼成 2×2 四宫格，格内 7 行紧贴、每事件一块', async () => {
+test('月视角：四周 2×2 之间也完全无缝贴成一整块 6:5 马赛克面，左右外轴各标 14 天、每事件一块', async () => {
   const { buildPuzzleModel } = await load();
   const events = [
     { id: 'w1', title: '第一周事件', completed: true, completedAt: localIso(2026, 12, 5, 10, 30) },
@@ -195,8 +197,11 @@ test('月视角：最近 28 天拆成四周 mosaic 拼成 2×2 四宫格，格�
     { id: 'w4', title: '第四周事件', completed: true, completedAt: localIso(2026, 12, 28, 23, 50) },
   ];
   const model = buildPuzzleModel({ range: 'month', now: NOW, width: 960, events });
-  const labels = model.texts.filter((t) => t.role === 'quad-label').map((t) => t.text);
-  assert.deepEqual(labels, ['12/03 – 12/09', '12/10 – 12/16', '12/17 – 12/23', '12/24 – 12/30']);
+  assert.ok(!model.texts.some((t) => t.role === 'quad-label'));
+  const dayLabels = model.texts.filter((t) => t.role === 'day-label');
+  assert.equal(dayLabels.length, 28);
+  assert.equal(dayLabels.filter((t) => t.anchor === 'end').length, 14);
+  assert.equal(dayLabels.filter((t) => t.anchor === 'start').length, 14);
 
   const lanes = model.shapes.filter((s) => s.role === 'lane');
   assert.equal(lanes.length, 28);
@@ -204,24 +209,25 @@ test('月视角：最近 28 天拆成四周 mosaic 拼成 2×2 四宫格，格�
   // 四宫格象限坐标：左上 = w1 所在格，右上 = w2，左下 = w3，右下 = w4
   assert.ok(byDs['2026-12-03'].x < byDs['2026-12-10'].x, '第2周排在第1周右侧');
   assert.ok(byDs['2026-12-03'].y < byDs['2026-12-17'].y, '第3周排在第1周下方');
-  assert.equal(byDs['2026-12-10'].y, byDs['2026-12-03'].y);
+  assert.ok(Math.abs(byDs['2026-12-10'].y - byDs['2026-12-03'].y) < 1e-9);
   assert.equal(byDs['2026-12-17'].x, byDs['2026-12-03'].x);
   assert.equal(byDs['2026-12-24'].x, byDs['2026-12-10'].x);
-  assert.equal(byDs['2026-12-24'].y, byDs['2026-12-17'].y);
+  assert.ok(Math.abs(byDs['2026-12-24'].y - byDs['2026-12-17'].y) < 1e-9);
 
-  // 四宫格之间留有宫格间距；四个象限各 7 行横条、格内零间隙紧贴
-  assert.ok(byDs['2026-12-10'].x > byDs['2026-12-03'].x + byDs['2026-12-03'].w);
-  assert.ok(byDs['2026-12-17'].y > byDs['2026-12-09'].y + byDs['2026-12-09'].h);
-  const splitY = byDs['2026-12-17'].y;
+  // 宫格之间零间隙：左右象限水平紧贴，上下象限垂直紧贴，整条中缝外没有任何断开
+  assert.ok(Math.abs(byDs['2026-12-10'].x - (byDs['2026-12-03'].x + byDs['2026-12-03'].w)) < 1e-9, '左右宫格零水平缝');
+  assert.ok(Math.abs(byDs['2026-12-17'].y - (byDs['2026-12-09'].y + byDs['2026-12-09'].h)) < 1e-9, '上下宫格零垂直缝');
+  assert.ok(Math.abs(byDs['2026-12-24'].y - (byDs['2026-12-16'].y + byDs['2026-12-16'].h)) < 1e-9, '右列上下宫格零垂直缝');
   for (const gx of [byDs['2026-12-03'].x, byDs['2026-12-10'].x]) {
-    for (const isBottom of [false, true]) {
-      const group = lanes.filter((l) => l.x === gx && (isBottom ? l.y >= splitY : l.y < splitY)).sort((a, b) => a.y - b.y);
-      assert.equal(group.length, 7);
-      for (let i = 1; i < group.length; i++) {
-        assert.ok(Math.abs(group[i].y - (group[i - 1].y + group[i - 1].h)) < 1e-9, '宫格内相邻横条零间隙');
-      }
+    const col = lanes.filter((l) => l.x === gx).sort((a, b) => a.y - b.y);
+    assert.equal(col.length, 14);
+    for (let i = 1; i < col.length; i++) {
+      assert.ok(Math.abs(col[i].y - (col[i - 1].y + col[i - 1].h)) < 1e-9, '整列 14 行相邻横条零间隙');
     }
   }
+  const slabW = byDs['2026-12-10'].x + byDs['2026-12-10'].w - byDs['2026-12-03'].x;
+  const slabH = byDs['2026-12-23'].y + byDs['2026-12-23'].h - byDs['2026-12-03'].y;
+  assert.ok(Math.abs(slabW / slabH - 6 / 5) < 1e-9, '月色块矩阵整体宽:高 = 6:5');
 
   // 每个事件一块且精确落在所属周象限与分钟位置
   const bw1 = model.shapes.find((s) => s.role === 'block' && s.id === 'w1');
@@ -234,7 +240,7 @@ test('月视角：最近 28 天拆成四周 mosaic 拼成 2×2 四宫格，格�
   assert.ok(Math.abs(bw4.x - (byDs['2026-12-28'].x + (22 + 50 / 60) * hourW4)) < 1e-6); // 23:50 完成 → 左缘 22:50
 });
 
-test('年视角：直接拼接 12 个月视图（2×2 四宫格周带），颗粒度仍是事件级色块，不按天合并且不漏月末', async () => {
+test('年视角：12 个月块零缝拼成一整块 6:5 马赛克面，颗粒度仍是事件级色块、不按天合并且不漏月末', async () => {
   const { buildPuzzleModel } = await load();
   const events = [
     { id: 'm3d10a', title: '3/10 早', completed: true, completedAt: localIso(2026, 3, 10, 8, 10) },
@@ -275,8 +281,24 @@ test('年视角：直接拼接 12 个月视图（2×2 四宫格周带），颗�
   const l29 = model.shapes.find((s) => s.role === 'lane' && s.ds === '2026-03-29');
   const l30 = model.shapes.find((s) => s.role === 'lane' && s.ds === '2026-03-30');
   const l31 = model.shapes.find((s) => s.role === 'lane' && s.ds === '2026-03-31');
-  assert.equal(l29.y, l30.y - l30.h);
-  assert.equal(l30.y, l31.y - l31.h);
+  assert.ok(Math.abs(l29.y - (l30.y - l30.h)) < 1e-6);
+  assert.ok(Math.abs(l30.y - (l31.y - l31.h)) < 1e-6);
+
+  // 月与月之间零月份缝：1 月右列右缘紧贴 2 月左列左缘，3 月底部紧贴 4 月顶部；整体色块面宽:高 = 6:5
+  const lanes = model.shapes.filter((s) => s.role === 'lane');
+  const janLanes = lanes.filter((l) => l.ds.startsWith('2026-01-'));
+  const febLanes = lanes.filter((l) => l.ds.startsWith('2026-02-'));
+  const aprLanes = lanes.filter((l) => l.ds.startsWith('2026-04-'));
+  const janRight = Math.max(...janLanes.map((l) => l.x + l.w));
+  const febMinX = Math.min(...febLanes.map((l) => l.x));
+  assert.ok(Math.abs(janRight - febMinX) < 1e-6, '1月与2月之间零水平月份缝');
+  const marBottom = l31.y + l31.h;
+  const aprTop = Math.min(...aprLanes.map((l) => l.y));
+  assert.ok(Math.abs(marBottom - aprTop) < 1e-6, '3月与4月之间零垂直月份缝');
+  const allL = Math.min(...lanes.map((l) => l.x));
+  const allR = Math.max(...lanes.map((l) => l.x + l.w));
+  const allB = Math.max(...lanes.map((l) => l.y + l.h));
+  assert.ok(Math.abs((allR - allL) / (allB - lanes[0].y) - 6 / 5) < 1e-9, '年色块矩阵整体宽:高 = 6:5');
 
   // 平年 2 月无 29 日；1–12 月完整 365 天 lane；未来年事件不画
   assert.ok(!model.shapes.some((s) => s.ds === '2026-02-29'));
@@ -297,14 +319,31 @@ test('年视角闰年 2 月 29 日也精确到事件色块', async () => {
 test('画布边界：周/月/年屏幕与导出模型所有 lane 与色块均完整落在 viewBox 内不被裁切', async () => {
   const { buildPuzzleModel } = await load();
   const now = new Date('2026-12-30T12:00:00');
+  const textWidth = (t) => Array.from(t.text).reduce((s, ch) => s + (ch.charCodeAt(0) > 255 ? t.size : t.size * 0.56), 0);
   for (const range of ['week', 'month', 'year']) {
-    for (const w of [480, 900, 1200]) {
+    for (const w of [320, 480, 900, 1200]) {
       for (const forExport of [false, true]) {
         const model = buildPuzzleModel({ range, now, width: w, events: [], moods: [], goals: [], forExport });
         const rects = model.shapes.filter((r) => r.role === 'lane' || r.role === 'block');
         for (const r of rects) {
           assert.ok(r.x >= -1e-6 && r.x + r.w <= model.width + 1e-6, range + ' lane/block 超出右边界: ' + (r.x + r.w) + ' > ' + model.width);
           assert.ok(r.y >= -1e-6 && r.y + r.h <= model.height + 1e-6, range + ' lane/block 超出下边界');
+        }
+        const boxes = model.texts.map((t) => {
+          const tw = textWidth(t);
+          const x0 = t.anchor === 'end' ? t.x - tw : t.anchor === 'middle' ? t.x - tw / 2 : t.x;
+          return { x0, x1: x0 + tw, y0: t.y - t.size * 0.9, y1: t.y + t.size * 0.2 };
+        });
+        for (const b of boxes) {
+          assert.ok(b.x0 >= -1e-6 && b.x1 <= model.width + 1e-6, `${range}@${w} 文字超出画布横向: [${b.x0},${b.x1}] > ${model.width} (${JSON.stringify(b)})`);
+        }
+        for (let i = 0; i < boxes.length; i++) {
+          for (let j = i + 1; j < boxes.length; j++) {
+            const a = boxes[i], b = boxes[j];
+            const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+            const oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+            assert.ok(ox <= 1 || oy <= 1, `${range}@${w} 文字重叠: [${a.x0.toFixed(1)},${a.x1.toFixed(1)},${a.y0.toFixed(1)}] vs [${b.x0.toFixed(1)},${b.x1.toFixed(1)},${b.y0.toFixed(1)}]`);
+          }
         }
       }
     }
