@@ -1,20 +1,23 @@
-// Mosaic · 统计页 MOSAIC 纯色块拼图（薄控制层：DOM 渲染、周/月/年切换、悬停 tooltip、导出 PNG；规则在 puzzle.js）
+// Mosaic · MOSAIC 时间砖带（薄控制层：DOM 渲染、周/月/年切换、悬停 tooltip、导出 PNG、入口彩蛋特效；规则在 puzzle.js）
 import { escapeHtml } from '../shared/util.js';
 import { $, $$, state, toast } from './core.js';
-import { buildPuzzleModel, puzzleSvgMarkup } from './puzzle.js';
+import { brickTooltipLines, buildMosaicModel, puzzleSvgMarkup } from './puzzle.js';
 
 let mosaicBound = false;
+let mosaicEntryBound = false;
 let lastRenderWidth = 0;
 let resizeTimer = 0;
 let tipEl = null;
 let blockMap = new Map();
+
+const BURST_COLORS = ['#6c5ce7', '#ff6b6b', '#ffa94d', '#2ecc71', '#4d96ff', '#e8c77a', '#f2b83c', '#ffa94d'];
 
 function currentRange() {
   return ['week', 'month', 'year'].includes(state.mosaicRange) ? state.mosaicRange : 'week';
 }
 
 function currentModel(forExport = false) {
-  return buildPuzzleModel({
+  return buildMosaicModel({
     range: currentRange(),
     now: new Date(),
     width: forExport ? 1104 : Math.max(240, Math.floor($('#mosaic-canvas')?.clientWidth || 0) || 960),
@@ -44,11 +47,9 @@ function showTipFor(id, clientX, clientY) {
   const b = blockMap.get(String(id));
   if (!b) { hideTip(); return; }
   const tip = ensureTip();
-  const lines = [b.title, `完成时间 ${b.completedLabel}`];
-  if (b.goalTitle) lines.push(`所属目标 ${b.goalTitle}`);
+  const lines = brickTooltipLines(b);
   tip.innerHTML = `<div class="mosaic-tip-title">${escapeHtml(lines[0])}</div>`
-    + `<div class="mosaic-tip-meta">${escapeHtml(lines[1])}</div>`
-    + (lines[2] ? `<div class="mosaic-tip-meta">${escapeHtml(lines[2])}</div>` : '');
+    + lines.slice(1).map((line) => `<div class="mosaic-tip-meta">${escapeHtml(line)}</div>`).join('');
   tip.hidden = false;
   positionTip(clientX, clientY);
 }
@@ -145,6 +146,15 @@ async function exportMosaicPng() {
   }
 }
 
+function renderLegend(groups) {
+  const el = $('#mosaic-legend');
+  if (!el) return;
+  el.innerHTML = groups.map((g) => `<div class="mosaic-legend-group">`
+    + `<span class="mosaic-legend-key">${escapeHtml(g.label)}</span>`
+    + g.items.map((it) => `<span class="mosaic-legend-item"><i class="mosaic-legend-chip" style="background:${it.color}" aria-hidden="true"></i>${escapeHtml(it.label)}</span>`).join('')
+    + '</div>').join('');
+}
+
 function renderMosaic() {
   const canvas = $('#mosaic-canvas');
   if (!canvas) return;
@@ -152,7 +162,9 @@ function renderMosaic() {
   const range = currentRange();
   const model = currentModel(false);
   blockMap = new Map(model.blocks.map((b) => [String(b.id), b]));
-  canvas.innerHTML = puzzleSvgMarkup(model);
+  canvas.innerHTML = model.empty
+    ? '<div class="mosaic-empty"><span class="mosaic-empty-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>这一段时间还没有色块</span></div>'
+    : puzzleSvgMarkup(model);
   lastRenderWidth = Math.floor(canvas.clientWidth) || model.width;
 
   $$('[data-mosaic-range]').forEach((b) => {
@@ -162,21 +174,105 @@ function renderMosaic() {
   });
   const periodEl = $('#mosaic-period');
   if (periodEl) periodEl.textContent = model.label;
-  const legendEl = $('#mosaic-legend');
-  if (legendEl) {
-    legendEl.innerHTML = model.legend.map((item) =>
-      `<span class="mosaic-legend-item"><i class="mosaic-legend-chip" style="background:${item.color}" aria-hidden="true"></i>${escapeHtml(item.label)}</span>`).join('');
-  }
+  renderLegend(model.legendGroups);
   const summaryEl = $('#mosaic-summary');
   if (summaryEl) summaryEl.textContent = model.summaryText;
   const exp = $('#mosaic-export');
   if (exp) exp.disabled = false;
 }
 
+function renderMosaicPage() {
+  const view = $('#view-mosaic');
+  if (view) view.classList.add('mosaic-enter');
+  renderMosaic();
+}
+
 function setMosaicRange(range) {
   if (!['week', 'month', 'year'].includes(range)) return;
   state.mosaicRange = range;
   renderMosaic();
+}
+
+function replayMosaicTiles() {
+  const view = $('#view-mosaic');
+  if (!view) return;
+  view.classList.remove('mosaic-enter');
+  void view.offsetWidth;
+  view.classList.add('mosaic-enter');
+}
+
+// 入口彩蛋：点击右上角五色砖 / 左上角字标时，从点击处迸出一小把与界面同色的方砖，再落进 MOSAIC
+export function playMosaicBurst(trigger) {
+  if (typeof document === 'undefined' || !document.body) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const rect = trigger && trigger.getBoundingClientRect ? trigger.getBoundingClientRect() : { left: window.innerWidth - 64, top: 28, width: 44, height: 30 };
+  const layer = document.createElement('div');
+  layer.className = 'mosaic-burst';
+  layer.setAttribute('aria-hidden', 'true');
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const count = 28;
+  for (let i = 0; i < count; i++) {
+    const tile = document.createElement('i');
+    const size = 5 + Math.random() * 8;
+    tile.style.background = BURST_COLORS[i % BURST_COLORS.length];
+    tile.style.width = `${size}px`;
+    tile.style.height = `${size}px`;
+    tile.style.left = `${cx}px`;
+    tile.style.top = `${cy}px`;
+    layer.appendChild(tile);
+    if (typeof tile.animate !== 'function') continue;
+    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.55;
+    const dist = 56 + Math.random() * 190;
+    const dx = Math.cos(angle) * dist;
+    const dy = Math.sin(angle) * dist + 18;
+    const rot = (Math.random() - 0.5) * 320;
+    tile.animate([
+      { transform: 'translate(-50%, -50%) translate(0, 0) rotate(0deg) scale(.35)', opacity: 1 },
+      { transform: `translate(-50%, -50%) translate(${dx * 0.72}px, ${dy * 0.72}px) rotate(${rot * 0.7}deg) scale(1)`, opacity: 1, offset: 0.55 },
+      { transform: `translate(-50%, -50%) translate(${dx}px, ${dy + 26}px) rotate(${rot}deg) scale(.45)`, opacity: 0 },
+    ], {
+      duration: 520 + Math.random() * 260,
+      delay: Math.random() * 80,
+      easing: 'cubic-bezier(.16,.84,.3,1)',
+      fill: 'both',
+    });
+  }
+  const ring = document.createElement('span');
+  ring.className = 'mosaic-burst-ring';
+  ring.style.left = `${cx}px`;
+  ring.style.top = `${cy}px`;
+  layer.appendChild(ring);
+  if (typeof ring.animate === 'function') {
+    ring.animate([
+      { transform: 'translate(-50%, -50%) scale(.3)', opacity: 0.55 },
+      { transform: 'translate(-50%, -50%) scale(2.4)', opacity: 0 },
+    ], { duration: 560, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'both' });
+  }
+  document.body.appendChild(layer);
+  setTimeout(() => layer.remove(), 980);
+}
+
+// 入口绑定：任何视图右上角的五色砖 + 左上角 MOSAIC 字标；不新增导航项、不改 hash
+export function initMosaicEntry(navigate) {
+  if (mosaicEntryBound) return;
+  mosaicEntryBound = true;
+  const enter = (trigger) => {
+    playMosaicBurst(trigger);
+    if (state.currentView === 'mosaic') { replayMosaicTiles(); return; }
+    state.mosaicReturnView = state.currentView || 'stats';
+    navigate('mosaic');
+  };
+  $$('.view-head .view-swatches, .brand').forEach((el) => {
+    el.addEventListener('click', (e) => { e.preventDefault(); enter(el); });
+  });
+  const back = $('#mosaic-back');
+  if (back) back.addEventListener('click', () => navigate(state.mosaicReturnView || 'stats'));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.currentView === 'mosaic' && !document.querySelector('.modal-backdrop:not([hidden])')) {
+      navigate(state.mosaicReturnView || 'stats');
+    }
+  });
 }
 
 function initMosaic() {
@@ -191,25 +287,25 @@ function initMosaic() {
 
   if (typeof ResizeObserver === 'function') {
     const ro = new ResizeObserver(() => {
-      if (state.currentView !== 'stats') return;
+      if (state.currentView !== 'mosaic') return;
       const w = Math.floor(canvas.clientWidth);
       if (!w || w === lastRenderWidth) return;
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
-        if (state.currentView !== 'stats') return;
+        if (state.currentView !== 'mosaic') return;
         if (Math.floor(canvas.clientWidth) !== lastRenderWidth) renderMosaic();
       }, 100);
     });
     ro.observe(canvas);
   }
   window.addEventListener('resize', () => {
-    if (state.currentView !== 'stats') return;
+    if (state.currentView !== 'mosaic') return;
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
-      if (state.currentView !== 'stats') return;
+      if (state.currentView !== 'mosaic') return;
       if (Math.floor(canvas.clientWidth) !== lastRenderWidth) renderMosaic();
     }, 120);
   });
 }
 
-export { initMosaic, renderMosaic, exportMosaicPng };
+export { initMosaic, renderMosaic, renderMosaicPage, exportMosaicPng };

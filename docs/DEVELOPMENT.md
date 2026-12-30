@@ -64,9 +64,9 @@ public/ 原生单页（无框架、无构建）
 | `alarm-layer.js` / `reminder-form.js` / `achievements.js` | 闹钟浮层与轮询、提醒表单、成就动画与音效 |
 | `settings.js` | 设置浮层、导出/导入确认、`syncSettingsUI`、`applyPersistedUi()`（服务端 ui 偏好 → localStorage 缓存） |
 | `sidebar.js` | 侧栏拖宽；`applySidebarWidth` 同时 `saveUiPref({sidebarWidth})`；`applySavedSidebarWidth()` |
-| `stats.js` | `renderStats`、`updateStatsRangeUI`、`setStatsRange(days)`（GET /stats?days= 后重绘下方数据统计）；`renderStats` 末尾调用 `renderMosaic()`。统计范围按钮 `[data-stats-days]`（7/30/90/0）在 `.stats-data-section` 区头，不再放在页头 |
-| `puzzle.js` | MOSAIC **纯函数规则层**（不碰 DOM）：`TEMP_MOODS` / `MOOD_TO_TEMP`（12 心情 → 7 色温）、`MILESTONE_COLOR`/`GOAL_COLOR`、`LAYER`、`makeMosaicRange`（周 = 近 7 天、月 = 近 28 天、年 = 当年）、`collectMosaicBlocks` / `buildPuzzleModel({range, now, width, events, moods, goals, forExport})`（仅 `completed` 事件，按 `completedAt` 落 `[t−1h, t)`、跨午夜裁剪当日部分、满行高零间隙矩形，普通 < 里程碑 < 目标三层升序叠放；统一以 `rowH = hourW`（正方形单位 u）让每个 1h 事件块本身保持正方形、不锁整体视图比例，矩阵内零缝：周 = 7 行正方形块带，月 = 四周 2×2 零缝贴合（左右外轴各标天数、窄屏自动抽稀），年 = 12 个月块零缝拼成 3×4 网格（每月左右两半 `1..mid`/`mid+1..dim` 贴合、统一 16 行槽位并以 `role='filler'` 底色补齐短月，`1月`–`12月` 带 halo 小字浮于角上），三视角一律一事件一块绝不按天合并；底部图例与计数缩成一行弱化小字；产出 `counts` / `summaryText` / 9 项固定 `legend` / `blocks` / `shapes` / `texts` / `fileBase`）与 `puzzleSvgMarkup(model)` |
-| `mosaic.js` | MOSAIC **薄视图层**：`initMosaic()`（一次性绑定周/月/年 `[data-mosaic-range]`、`#mosaic-export`、tooltip 与 ResizeObserver）、`renderMosaic()`、`setMosaicRange(range)`、`exportMosaicPng()`（`buildPuzzleModel({forExport:true})` + `puzzleSvgMarkup` 生成 SVG 转 3600px 宽 PNG）。无翻页、无锚点偏移，状态只有 `state.mosaicRange`（默认 `week`，不持久化） |
+| `stats.js` | `renderStats`、`updateStatsRangeUI`、`setStatsRange(days)`（GET /stats?days= 后重绘下方数据统计）；统计页自上而下为陈列馆 → 数据统计，不再渲染拼图。统计范围按钮 `[data-stats-days]`（7/30/90/0）在 `.stats-data-section` 区头 |
+| `puzzle.js` | MOSAIC **纯函数规则层**（不碰 DOM）：`EVENT_TYPES`（日程 5 类型色）、`MOOD_TILES`（12 心情各自取色）、`MILESTONE_COLOR` / `GOAL_COLOR`、`VIEW_COLS`（周 12 / 月 24 / 年 24，窄屏 8 / 12 / 12）、`NARROW_WIDTH = 640`、`EXPORT_WIDTH = 1104`、`EXPORT_MARGIN = 56`。`makeMosaicRange(range, now)`：周 = 近 7 天、月 = 近 28 天（均含今天）、年 = 当年 1 月 1 日至今；`collectMosaicBricks({events, moods, goals, rangeInfo})` 收 `completed === true` 的事件（`completedAt` 回退 `updatedAt` / `createdAt`）与**每一条心情记录**（`createdAt` 回退 `date + time` / 正午），按发生时刻升序、平手按 layer / 事件先于心情 / id；`brickTooltipLines`、`buildLegendGroups`（日程 5 / 心情 12 / 成就 2）、`countBricks`、`buildWall`（整数 `brickSize = floor(W/cols)`、row-major 左→右排满换行、等大方砖零缝、`rx: 0`、无墙内文字）、`buildMosaicModel`、`buildExportModel`（白纸底、标题、周期、品牌砖、墙、图例、计数；逻辑宽 1216）与 `puzzleSvgMarkup(model, {forExport})`。年视图是连续墙，不按月分组、不按天合并 |
+| `mosaic.js` | MOSAIC **薄视图层**：`initMosaicEntry(navigate)` 绑定 `.view-head .view-swatches` 与 `.brand` 进入 `#view-mosaic`，`playMosaicBurst()` 播 28 枚五色小砖 + 细环，`renderMosaicPage()` / `replayMosaicTiles()`；`initMosaic()` 绑定周 / 月 / 年 `[data-mosaic-range]`、`#mosaic-export`、悬停 tooltip、ResizeObserver / resize 防抖重绘；`renderMosaic()`、`setMosaicRange(range)`、`exportMosaicPng()`（导出逻辑宽 1104 → Canvas 输出 3648×1824 PNG）。`#mosaic-back` / Esc 返回 `state.mosaicReturnView`；无翻页、无 hash，状态只有 `state.mosaicRange`（默认 `week`，不持久化）与 `state.mosaicReturnView` |
 | `search.js` | 全局搜索浮层（180ms 防抖、请求序号防竞态、Ctrl+K、Enter 打开首条、Esc 关闭） |
 | `trash.js` | 回收站浮层：渲染、恢复、彻底删除、二次点击清空 |
 
@@ -90,7 +90,7 @@ public/ 原生单页（无框架、无构建）
 ## 验证
 
 ```powershell
-npm test                 # node --test "test/*.test.js"（当前 67 条：API / 备份 / 数据层 / 日期 / 提醒状态机 / v1.2 功能 / v1.3 安全加固 / 成就与迁移 / MOSAIC 拼图规则与画布边界）
+npm test                 # node --test "test/*.test.js"（当前 69 条：API / 备份 / 数据层 / 日期 / 提醒状态机 / v1.2 功能 / v1.3 安全加固 / 成就与迁移 / MOSAIC 时间砖带规则与画布边界）
 npm run check            # 测试 + 密钥扫描
 node server.js           # 纯后端调试，浏览器打开 http://127.0.0.1:8730
 ```

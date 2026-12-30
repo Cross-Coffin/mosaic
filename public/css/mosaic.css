@@ -1,14 +1,6 @@
-/* Mosaic · 统计页 MOSAIC 纯色块拼图、数据统计区头与日历金色只读条 */
+/* Mosaic · MOSAIC 时间砖带（彩蛋视图）、数据统计区头与日历金色只读条 */
 
 :root {
-  /* 七色情绪色温与成就金（色值与 puzzle.js 常量保持一致） */
-  --mosaic-temp-calm: #c3d1c0;
-  --mosaic-temp-happy: #e9c79f;
-  --mosaic-temp-warm: #e2b5b5;
-  --mosaic-temp-bright: #dfa38f;
-  --mosaic-temp-flat: #d8d4cb;
-  --mosaic-temp-tired: #b9c4d0;
-  --mosaic-temp-moved: #cbbcd6;
   --mosaic-milestone: #e8c77a;
   --mosaic-goal: #f2b83c;
 
@@ -17,31 +9,104 @@
   --ach-goal: #f2b83c;
 }
 
-/* ---------- MOSAIC 区块 ---------- */
-.mosaic-panel { margin-bottom: 20px; }
-.mosaic-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; margin-bottom: 8px; }
-.mosaic-heading { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.mosaic-heading h2 { margin-bottom: 0; letter-spacing: 0.04em; }
-.mosaic-heading h2::before { background: linear-gradient(90deg, var(--mosaic-temp-calm) 0 33%, var(--mosaic-temp-happy) 33% 66%, var(--mosaic-goal) 66% 100%); box-shadow: none; }
-.mosaic-period { font-size: 12px; color: var(--text-sub); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* ---------- 入口：右上角五色砖 / 左上角字标 ---------- */
+.view-swatches-btn {
+  appearance: none; font: inherit; color: inherit; cursor: pointer;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.view-swatches-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(108, 92, 231, 0.26);
+  box-shadow: 0 8px 20px rgba(40, 50, 90, 0.12);
+}
+.view-swatches-btn:active { transform: scale(0.96); }
+.view-swatches-btn:focus-visible { outline: 2px solid rgba(108, 92, 231, 0.55); outline-offset: 2px; }
+.view-swatches-btn:hover i { animation: mosaic-swatch-hop .52s cubic-bezier(.3, .7, .3, 1) both; }
+.view-swatches-btn:hover i:nth-child(2) { animation-delay: .04s; }
+.view-swatches-btn:hover i:nth-child(3) { animation-delay: .08s; }
+.view-swatches-btn:hover i:nth-child(4) { animation-delay: .12s; }
+.view-swatches-btn:hover i:nth-child(5) { animation-delay: .16s; }
+@keyframes mosaic-swatch-hop {
+  0%, 100% { transform: none; }
+  45% { transform: translateY(-3px) rotate(-8deg) scale(1.08); }
+}
+
+/* ---------- MOSAIC 视图 ---------- */
+#view-mosaic { --mosaic-ink: #222532; --mosaic-muted: #8f95a8; --mosaic-accent: #6c5ce7; }
+
+.mosaic-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; margin-bottom: 22px; }
+.mosaic-heading { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; min-width: 0; }
+.mosaic-back {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent;
+  color: #8a90a0; font: inherit; font-size: 12px; cursor: pointer; transition: color .18s, transform .18s;
+}
+.mosaic-back:hover { color: var(--mosaic-accent); transform: translateX(-2px); }
+.mosaic-back:focus-visible { outline: 2px solid rgba(108, 92, 231, 0.55); outline-offset: 3px; border-radius: 4px; }
+.mosaic-title-row { display: flex; align-items: center; gap: 14px; }
+.mosaic-brand-mark { display: inline-flex; align-items: center; gap: 3px; }
+.mosaic-brand-mark i { display: block; width: 8px; height: 8px; border-radius: 2px; }
+.mosaic-brand-mark i:nth-child(1) { background: #6c5ce7; }
+.mosaic-brand-mark i:nth-child(2) { background: #ff6b6b; }
+.mosaic-brand-mark i:nth-child(3) { background: #ffa94d; }
+.mosaic-brand-mark i:nth-child(4) { background: #2ecc71; }
+.mosaic-brand-mark i:nth-child(5) { background: #4d96ff; }
+.mosaic-title-row h1 { margin: 0; font-size: 36px; font-weight: 800; letter-spacing: 0.15em; line-height: 1; color: var(--mosaic-ink); }
+.mosaic-sub { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--mosaic-muted); font-variant-numeric: tabular-nums; }
+.mosaic-period { white-space: nowrap; }
+.mosaic-sub-sep { opacity: 0.55; }
+
 .mosaic-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.mosaic-ranges { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: #f0f2f8; }
-.mosaic-ranges .range-btn { padding: 4px 12px; }
+.mosaic-ranges { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: #eceef5; }
+.mosaic-ranges .range-btn { padding: 6px 15px; border-radius: 9px; }
+.mosaic-export-btn { padding: 7px 14px; font-size: 12px; border-radius: 10px; white-space: nowrap; }
 .mosaic-export-btn:focus-visible { outline: 2px solid rgba(108, 92, 231, 0.55); outline-offset: 1px; }
-.mosaic-export-btn { padding: 5px 11px; font-size: 12px; border-radius: 9px; white-space: nowrap; }
 .mosaic-export-btn:disabled { opacity: .55; cursor: default; }
 
+/* 展陈：整块白色卡纸托住砖墙，阴影很轻，重心全部留给色块 */
+.mosaic-stage {
+  position: relative; overflow: hidden;
+  padding: clamp(16px, 3.4vw, 40px);
+  border-radius: 26px;
+  border: 1px solid rgba(35, 38, 52, 0.06);
+  background:
+    radial-gradient(120% 90% at 50% 0%, #ffffff 0%, #fdfdfe 58%, #f8f8fb 100%);
+  box-shadow: 0 24px 64px -36px rgba(38, 42, 72, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
 .mosaic-canvas { width: 100%; min-width: 0; }
 .mosaic-svg { display: block; width: 100%; height: auto; }
 .mosaic-svg [data-mosaic-block] { cursor: default; }
 
-/* 图例与计数弱化成底部一行小字示意，把视觉重心全部让给色块矩阵 */
-.mosaic-foot { display: flex; flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
-.mosaic-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 10px; font-size: 11px; color: #9298a8; }
+.mosaic-empty { min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; color: #9aa0b4; font-size: 13px; letter-spacing: 0.06em; }
+.mosaic-empty-mark { display: inline-flex; align-items: flex-end; gap: 5px; }
+.mosaic-empty-mark i { display: block; width: 14px; height: 14px; border-radius: 4px; background: #eceef5; }
+.mosaic-empty-mark i:nth-child(1) { background: #eceaf8; }
+.mosaic-empty-mark i:nth-child(2) { background: #e8e3f7; transform: translateY(-5px); }
+.mosaic-empty-mark i:nth-child(3) { background: #f4edf1; }
+
+.mosaic-foot { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; }
+.mosaic-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; font-size: 11.5px; color: #7b8195; }
 .mosaic-legend:empty { display: none; }
+.mosaic-legend-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.mosaic-legend-key { margin-right: 2px; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; color: #a0a6b8; }
 .mosaic-legend-item { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.mosaic-legend-chip { width: 7px; height: 7px; flex: none; border-radius: 2px; display: inline-block; }
-.mosaic-summary { font-size: 11px; color: #9298a8; font-variant-numeric: tabular-nums; }
+.mosaic-legend-chip { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 2px; }
+.mosaic-summary { align-self: flex-end; font-size: 11.5px; color: #9298a8; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+
+/* 落砖：进入视图 / 切换视角时，新色块自下而上轻轻落定 */
+@keyframes mosaic-brick-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+.mosaic-enter .mosaic-svg [data-mosaic-block] {
+  transform-box: fill-box; transform-origin: center;
+  animation: mosaic-brick-in .46s cubic-bezier(.2, .72, .2, 1) both;
+  animation-delay: calc(var(--i, 0) * 9ms);
+}
+
+/* 入口彩蛋：从点击处迸出的一小把方砖 */
+.mosaic-burst { position: fixed; inset: 0; z-index: 1500; pointer-events: none; overflow: hidden; }
+.mosaic-burst i { position: absolute; display: block; border-radius: 2px; will-change: transform, opacity; box-shadow: 0 1px 2px rgba(20, 24, 40, 0.08); }
+.mosaic-burst-ring { position: absolute; display: block; width: 46px; height: 46px; border-radius: 12px; border: 1px solid rgba(108, 92, 231, 0.38); will-change: transform, opacity; }
 
 /* 悬停 tooltip（仅悬停出现，色块本身无文字/角标/描边） */
 .mosaic-tip {
@@ -54,7 +119,7 @@
 .mosaic-tip-title { font-weight: 600; color: #fff; word-break: break-word; }
 .mosaic-tip-meta { margin-top: 2px; color: rgba(240, 241, 248, 0.82); font-size: 11.5px; }
 
-/* 数据统计区头：标题 + 近 7/30/90/全部 按钮（与上方 MOSAIC 周期互不影响） */
+/* 数据统计区头：标题 + 近 7/30/90/全部 按钮（与 MOSAIC 视角互不影响） */
 .stats-data-section { margin-bottom: 4px; }
 .stats-section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin: 4px 2px 12px; }
 .stats-section-head h2 { margin-bottom: 0; }
@@ -91,10 +156,18 @@
 .cdp-item.ach .cdp-tm { color: color-mix(in srgb, var(--ev-color) 55%, #5b4a24); font-weight: 600; }
 
 @media (max-width: 720px) {
+  .mosaic-top { align-items: flex-start; }
+  .mosaic-title-row h1 { font-size: 30px; }
   .mosaic-controls { width: 100%; justify-content: space-between; }
+  .mosaic-stage { padding: 14px; border-radius: 18px; }
+  .mosaic-foot { margin-top: 14px; }
+  .mosaic-legend { gap: 8px 16px; }
   .stats-section-head { align-items: flex-start; flex-direction: column; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .cal-bar.ach-goal::after { animation: none; display: none; }
+  .mosaic-enter .mosaic-svg [data-mosaic-block] { animation: none; }
+  .view-swatches-btn:hover i { animation: none; }
+  .view-swatches-btn, .mosaic-back { transition: none; }
 }

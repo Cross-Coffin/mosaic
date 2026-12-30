@@ -12,10 +12,10 @@
   <div class="app">
     <!-- 侧边栏 -->
     <aside class="sidebar" id="sidebar">
-      <div class="brand">
+      <button type="button" class="brand" aria-label="MOSAIC" title="MOSAIC">
         <div class="brand-logo"><img src="/brand/mosaic-icon.png" alt="" width="44" height="44" draggable="false"></div>
         <div class="brand-name"><img src="/brand/mosaic-wordmark.svg" alt="MOSAIC" draggable="false"></div>
-      </div>
+      </button>
       <nav class="nav" aria-label="主导航">
         <button class="nav-item active" data-view="today">
           <span class="nav-icon"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-today"/></svg></span>
@@ -76,7 +76,7 @@
             </div>
           </div>
           <div class="view-tools">
-            <span class="view-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+            <button type="button" class="view-swatches view-swatches-btn" aria-label="进入 MOSAIC" title="MOSAIC"><i></i><i></i><i></i><i></i><i></i></button>
             <button class="btn primary" id="btn-add-event">＋ 新建事件</button>
           </div>
         </header>
@@ -131,7 +131,7 @@
             </div>
           </div>
           <div class="view-tools">
-            <span class="view-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+            <button type="button" class="view-swatches view-swatches-btn" aria-label="进入 MOSAIC" title="MOSAIC"><i></i><i></i><i></i><i></i><i></i></button>
             <div class="cal-nav">
               <button class="btn ghost" id="cal-prev">‹</button>
               <button class="btn ghost" id="cal-today">今天</button>
@@ -169,7 +169,7 @@
             </div>
           </div>
           <div class="view-tools">
-            <span class="view-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+            <button type="button" class="view-swatches view-swatches-btn" aria-label="进入 MOSAIC" title="MOSAIC"><i></i><i></i><i></i><i></i><i></i></button>
             <button type="button" class="btn hall-entry-btn" id="btn-open-hall-goals" data-open-hall="list" title="打开陈列馆" aria-label="打开陈列馆">
               <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-trophy-pixel"/></svg><span>陈列馆</span><span class="hall-entry-count" id="goals-hall-count" hidden>0</span>
             </button>
@@ -190,7 +190,7 @@
             </div>
           </div>
           <div class="view-tools">
-            <span class="view-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+            <button type="button" class="view-swatches view-swatches-btn" aria-label="进入 MOSAIC" title="MOSAIC"><i></i><i></i><i></i><i></i><i></i></button>
           </div>
         </header>
         <div class="mood-checkin">
@@ -221,6 +221,35 @@
         </div>
       </section>
 
+      <!-- MOSAIC 时间砖带：彩蛋视图，不占侧栏、不改 hash；入口在右上角五色砖 / 左上角字标 -->
+      <section class="view" id="view-mosaic" aria-labelledby="mosaic-title">
+        <header class="mosaic-top">
+          <div class="mosaic-heading">
+            <button type="button" class="mosaic-back" id="mosaic-back"><span aria-hidden="true">←</span> 返回</button>
+            <div class="mosaic-title-row">
+              <span class="mosaic-brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+              <h1 id="mosaic-title">MOSAIC</h1>
+            </div>
+            <p class="mosaic-sub"><span class="mosaic-period" id="mosaic-period" aria-live="polite"></span><span class="mosaic-sub-sep" aria-hidden="true">·</span><span>时间留下的颜色</span></p>
+          </div>
+          <div class="mosaic-controls">
+            <div class="mosaic-ranges" role="group" aria-label="MOSAIC 视角">
+              <button type="button" class="range-btn is-active" data-mosaic-range="week" aria-pressed="true">周</button>
+              <button type="button" class="range-btn" data-mosaic-range="month" aria-pressed="false">月</button>
+              <button type="button" class="range-btn" data-mosaic-range="year" aria-pressed="false">年</button>
+            </div>
+            <button type="button" class="btn ghost mosaic-export-btn" id="mosaic-export">导出 PNG</button>
+          </div>
+        </header>
+        <div class="mosaic-stage">
+          <div class="mosaic-canvas" id="mosaic-canvas"></div>
+        </div>
+        <div class="mosaic-foot">
+          <div class="mosaic-legend" id="mosaic-legend" aria-label="日程、心情与成就图例"></div>
+          <div class="mosaic-summary" id="mosaic-summary"></div>
+        </div>
+      </section>
+
       <!-- 统计视图 -->
       <section class="view" id="view-stats">
         <header class="view-head">
@@ -232,31 +261,9 @@
             </div>
           </div>
           <div class="view-tools">
-            <span class="view-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+            <button type="button" class="view-swatches view-swatches-btn" aria-label="进入 MOSAIC" title="MOSAIC"><i></i><i></i><i></i><i></i><i></i></button>
           </div>
         </header>
-        <!-- MOSAIC：纯色块拼图，一事件一块，普通色温 + 里程碑暖金 + 目标亮金 -->
-        <section class="stat-panel mosaic-panel" id="mosaic-section" aria-labelledby="mosaic-title">
-          <div class="mosaic-head">
-            <div class="mosaic-heading">
-              <h2 id="mosaic-title">MOSAIC</h2>
-              <span class="mosaic-period" id="mosaic-period" aria-live="polite"></span>
-            </div>
-            <div class="mosaic-controls">
-              <div class="mosaic-ranges" role="group" aria-label="MOSAIC 视角">
-                <button type="button" class="range-btn is-active" data-mosaic-range="week" aria-pressed="true">周</button>
-                <button type="button" class="range-btn" data-mosaic-range="month" aria-pressed="false">月</button>
-                <button type="button" class="range-btn" data-mosaic-range="year" aria-pressed="false">年</button>
-              </div>
-              <button type="button" class="btn ghost mosaic-export-btn" id="mosaic-export">导出 PNG</button>
-            </div>
-          </div>
-          <div class="mosaic-canvas" id="mosaic-canvas"></div>
-          <div class="mosaic-foot">
-            <div class="mosaic-legend" id="mosaic-legend" aria-label="色温与成就图例"></div>
-            <div class="mosaic-summary" id="mosaic-summary"></div>
-          </div>
-        </section>
         <div class="stat-panel hall-panel" id="hall-panel">
           <div class="panel-head">
             <div class="hall-head-left">

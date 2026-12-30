@@ -9,7 +9,7 @@ import { addMsBuilderRow, closeDeleteConfirmModal, confirmPendingDelete, deleteE
 import { closeGoalAchieveModal, confirmGoalAchieve, openGoalAchieveModal } from './goals.js';
 import { archiveGoal, closeHallModal, hallFocusables, hallState, openHallModal, resetHallPickDefault, restoreGoalFromHall, setHallPicking, showHallListView, toggleHallPick } from './hall.js';
 import { closeMoodDetail, extraMood, openMoodDetail, renderMoodPicker } from './mood.js';
-import { initMosaic } from './mosaic.js';
+import { initMosaic, initMosaicEntry } from './mosaic.js';
 import { closeMosaicSelects } from './select.js';
 import { applyPersistedUi, chooseImportFile, closeSettingsModal, confirmImportData, exportAllData, onImportFileChosen, onVolumeCommit, onVolumeInput, openSettingsModal, resetImportConfirm } from './settings.js';
 import { applySavedSidebarWidth } from './sidebar.js';
@@ -417,8 +417,9 @@ function bind() {
     }
   });
 
-  // 统计页拼图：周期切换、翻页、导出（只绑定一次）
+  // MOSAIC 时间砖带：周期切换、悬停、导出，以及右上角五色砖 / 左上角字标的入口彩蛋（只绑定一次）
   initMosaic();
+  initMosaicEntry(switchView);
 }
 
 // ---------- 启动 ----------
