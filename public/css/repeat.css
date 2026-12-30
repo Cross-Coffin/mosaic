@@ -1,0 +1,27 @@
+/* Mosaic · 重复日程：事件弹窗里的重复设置 + 今日调整条 */
+.ev-repeat {
+  margin-top: 2px; border-radius: 12px; padding: 10px 13px;
+  background: linear-gradient(180deg, #f7f9ff, #f4f6fd);
+  border: 1px solid rgba(108, 92, 231, 0.22);
+}
+.ev-repeat-row { display: flex; align-items: center; gap: 8px; }
+.ev-repeat-row label { margin: 0; flex: none; font-size: 12px; font-weight: 700; color: var(--text); }
+.ev-repeat-row select { flex: 0 0 112px; }
+.ev-repeat-row input[type="date"] { flex: 1; min-width: 0; }
+.ev-repeat-weekdays { display: flex; gap: 5px; margin-top: 8px; }
+.ev-repeat-weekdays[hidden] { display: none; }
+.ev-repeat-weekdays button {
+  flex: 1; padding: 6px 0; border-radius: 8px; border: 1px solid #e2e6f5; background: #fff;
+  color: #5b6172; font-size: 12px; font-weight: 600; cursor: pointer;
+  transition: background .14s, border-color .14s, color .14s;
+}
+.ev-repeat-weekdays button:hover { border-color: rgba(108, 92, 231, 0.5); }
+.ev-repeat-weekdays button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ev-repeat-weekdays button[aria-pressed="true"] {
+  background: linear-gradient(135deg, #ece8ff, #e2dcff); border-color: #8c7cf0; color: #4b3bc4;
+}
+.ev-repeat-hint { margin-top: 6px; font-size: 11px; color: #8a90a3; }
+.ev-repeat-hint:empty { display: none; }
+.ev-repeat-hint.warn { color: #c0563b; }
+.tl-skip { color: #8a90a3; }
+.tl-adjust-bar .tl-def-chip { border-style: dashed; }

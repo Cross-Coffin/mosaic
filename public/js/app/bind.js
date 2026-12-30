@@ -4,6 +4,7 @@ import { celebrateMilestone, closeAchievement } from './achievements.js';
 import { bindReminderControls, checkReminders, stopAlarmFromPopup } from './alarm-layer.js';
 import { closeCalDayPop, openCalDayPop, renderCalendar } from './calendar.js';
 import { $, $$, api, eventOnDate, state, toast, todayStr } from './core.js';
+import { bindRepeatControls } from './repeat-form.js';
 import { checkConflicts, closeModal, openEventModal, refreshEventMoreSummary, saveEvent, setEventMoreOpen } from './event-modal.js';
 import { addMsBuilderRow, closeDeleteConfirmModal, confirmPendingDelete, deleteEvent, deleteMilestone, openDeleteConfirmModal, openGoalModal, openMilestoneModal, refreshMsBuilderLabels, saveGoal, saveMilestone } from './goal-modal.js';
 import { closeGoalAchieveModal, confirmGoalAchieve, openGoalAchieveModal } from './goals.js';
@@ -16,7 +17,7 @@ import { applySavedSidebarWidth } from './sidebar.js';
 import { closeSearchModal, initSearch, openSearchModal } from './search.js';
 import { setStatsRange, updateStatsRangeUI } from './stats.js';
 import { closeTrashModal, initTrash, openTrashModal } from './trash.js';
-import { loadAll, renderView, switchView } from './today.js';
+import { loadAll, loadEvents, renderView, switchView } from './today.js';
 
 async function refresh() {
   await loadAll();
@@ -109,6 +110,7 @@ function bind() {
   $('#ev-start').addEventListener('change', checkConflicts);
   $('#ev-end').addEventListener('change', checkConflicts);
   bindReminderControls();
+  bindRepeatControls();
 
   // 事件弹窗「更多选项」：折叠 / 展开，折叠时摘要仍显示已填 / 已勾的字段
   $('#ev-more-toggle').addEventListener('click', () => setEventMoreOpen($('#ev-more-panel').hidden));
@@ -118,10 +120,15 @@ function bind() {
     el.addEventListener('change', refreshEventMoreSummary);
   });
 
-  // 日历导航
-  $('#cal-prev').addEventListener('click', () => { state.calAnchor = new Date(state.calAnchor.getFullYear(), state.calAnchor.getMonth() - 1, 1); renderCalendar(); });
-  $('#cal-next').addEventListener('click', () => { state.calAnchor = new Date(state.calAnchor.getFullYear(), state.calAnchor.getMonth() + 1, 1); renderCalendar(); });
-  $('#cal-today').addEventListener('click', () => { state.calAnchor = new Date(); renderCalendar(); });
+  // 日历导航：翻月时按新的可见范围重新拉一次事件（重复日程在区间内展开）
+  const shiftCalendar = async (anchor) => {
+    state.calAnchor = anchor;
+    try { await loadEvents(); } catch (err) { toast(err.message || '加载失败，请再试一次'); }
+    renderCalendar();
+  };
+  $('#cal-prev').addEventListener('click', () => { shiftCalendar(new Date(state.calAnchor.getFullYear(), state.calAnchor.getMonth() - 1, 1)); });
+  $('#cal-next').addEventListener('click', () => { shiftCalendar(new Date(state.calAnchor.getFullYear(), state.calAnchor.getMonth() + 1, 1)); });
+  $('#cal-today').addEventListener('click', () => { shiftCalendar(new Date()); });
 
   // 情绪选择
   $('#mood-buttons').addEventListener('click', (e) => {
@@ -344,6 +351,47 @@ function bind() {
       } catch (err) { toast(err.message || '恢复失败'); }
       return;
     }
+    // 重复日程的「这一次」：顺延到明天 / 撤销顺延 / 跳过 / 恢复（只影响该次，整个系列在编辑弹窗里改）
+    const deferOccBtn = e.target.closest('[data-defer-occ]');
+    if (deferOccBtn) {
+      try {
+        await api('POST', `/events/${encodeURIComponent(deferOccBtn.dataset.deferOcc)}/defer`, { deferred: true });
+        toast('这一次已顺延到明天');
+        await refresh();
+        checkReminders();
+      } catch (err) { toast(err.message || '顺延失败'); }
+      return;
+    }
+    const undeferOccBtn = e.target.closest('[data-undefer-occ]');
+    if (undeferOccBtn) {
+      try {
+        await api('POST', `/events/${encodeURIComponent(undeferOccBtn.dataset.undeferOcc)}/defer`, { deferred: false });
+        toast('已撤销顺延，回到原日期');
+        await refresh();
+        checkReminders();
+      } catch (err) { toast(err.message || '撤销失败'); }
+      return;
+    }
+    const skipOccBtn = e.target.closest('[data-skip-occ]');
+    if (skipOccBtn) {
+      try {
+        await api('POST', `/events/${encodeURIComponent(skipOccBtn.dataset.skipOcc)}/skip`, { skipped: true });
+        toast('这一次已跳过 · 可在「今日调整」里恢复');
+        await refresh();
+        checkReminders();
+      } catch (err) { toast(err.message || '跳过失败'); }
+      return;
+    }
+    const unskipOccBtn = e.target.closest('[data-unskip-occ]');
+    if (unskipOccBtn) {
+      try {
+        await api('POST', `/events/${encodeURIComponent(unskipOccBtn.dataset.unskipOcc)}/skip`, { skipped: false });
+        toast('已恢复今天的这一次');
+        await refresh();
+        checkReminders();
+      } catch (err) { toast(err.message || '恢复失败'); }
+      return;
+    }
     const calMore = e.target.closest('[data-cal-more]');
     if (calMore && state.currentView === 'calendar') {
       openCalDayPop(calMore.dataset.calMore, calMore);
@@ -400,7 +448,7 @@ function bind() {
 
   // 里程碑输入回车添加
   document.addEventListener('keydown', async (e) => {
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-edit][role="button"], [data-ms][role="checkbox"], [data-complete][role="checkbox"], [data-defer][role="button"]')) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-edit][role="button"], [data-ms][role="checkbox"], [data-complete][role="checkbox"], [data-defer][role="button"], [data-defer-occ][role="button"], [data-undefer-occ][role="button"], [data-skip-occ][role="button"], [data-unskip-occ][role="button"]')) {
       e.preventDefault();
       e.target.click();
       return;

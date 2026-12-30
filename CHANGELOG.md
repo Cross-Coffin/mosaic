@@ -2,6 +2,24 @@
 
 本项目的显著变更记录在此。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [1.8.0] - 2026-12-30
+
+新增「重复日程」：一条日程可按每天 / 每周几 / 每月同日重复，某一次做不了可单独跳过或顺延到明天，不影响整条系列。
+
+### 新增
+
+- **重复规则**：事件弹窗新增「重复」区（`public/js/app/repeat-form.js` + `public/css/repeat.css` + `public/index.html` 的 `#ev-repeat-box`）：不重复 / 每天 / 每周几（可多选星期，开始日所在的星期默认勾选）/ 每月同日（当月没有这一天则跳过），可选截止日（留空一直重复）；跨天事件、每周未选星期、截止日早于开始日期会在弹窗内提示并阻止保存。数据层 schema 升到 **v5**（`store.js` 的 `MIGRATIONS[5]` 幂等迁移：旧事件补 `repeat:null`，重复主记录补单次状态容器），重复规则存在主记录 `repeat` 上。
+- **按区间展开**：新增纯函数模块 `server/recurrence.js`（`normalizeRepeat` / `patternDates` / `buildOccurrence` / `expandEvents` / `resolveEvent` / `splitOccurrenceId` / `repeatText`）。`GET /api/events?from=&to=` 返回展开后的每一次（单次 id = `主记录id~YYYY-MM-DD`，带 `seriesId` / `occurrenceDate`），`?scope=series` 只返回主记录；不复制事件，单次状态存在主记录上：`completedOccurrences` / `completedAtOccurrences` / `skippedOccurrences` / `occurrenceMoves` / `occurrenceReminders`。
+- **单次操作**：`PATCH /events/:id/complete`、新增 `POST /events/:id/skip`、`POST /events/:id/defer` 对重复日程必须用单次 id：完成 / 取消完成、跳过 / 恢复、顺延到明天 / 撤销；今日时间线每一次带「顺延」「跳过」，时间线底部新增「今日调整」栏列出今天被跳过 / 被顺延的次供恢复或撤销；点开任一次编辑的是整条系列（含改回不重复、删除整条系列）。今日、日历、统计、搜索、提醒、MOSAIC 时间砖带都按展开后的每一次计算；冲突检测按次比较（编辑系列时排除自己）；日历翻月时前端按新窗口重新拉取展开结果。
+- **提醒按次**：`collectReminders` 对今天（及昨天顺延到今天）的每一次排程，`upcoming` 带单次 id；单次完成会停该次提醒，取消完成 / 撤销顺延后按原提前量重新排程；跳过的次不提醒。
+- **备份 / 回收站**：备份导入导出带 `repeat` 与单次状态（`backup.js` 校验接受这些字段），删除重复日程进回收站再恢复会保留整条系列与单次状态。
+- **限制**：重复只支持单日事件（跨天事件暂不支持）；暂不支持每 N 天 / 每 N 周、月末对齐、仅修改某一次的例外内容。
+
+### 验证
+
+- `npm run check` 全绿：90 项测试通过（新增 `test/repeat.test.js` 13 项：规则规范化 / 展开 / 单次完成跳过顺延 / 编辑系列 / 冲突 / 统计与搜索按次计数 / 回收站恢复 / 按次提醒），密钥扫描通过。
+- 无头 Edge（独立 `--user-data-dir`、临时数据目录）实测：今日显示重复日程的每一次与「顺延 / 跳过」、点开某一次进入「编辑重复日程」、真实自绘下拉切到每周几显示星期按钮并默认勾选开始日星期、新建每周重复保存成功、跳过 / 恢复、顺延到明天 / 撤销、日历翻到下月仍能看到重复日程、点日历里的一次进入系列编辑；重新打开新建弹窗时重复下拉文案回到「不重复」。
+
 ## [1.7.0] - 2026-12-30
 
 评估报告里的 P1 / P2 问题逐项核验后修掉：目标编辑改为一次整表提交，闹钟窗操作失败不再无声，取消完成会重新排程提醒；并补上高版本数据只读保护与主视图顶部的数据健康提示。

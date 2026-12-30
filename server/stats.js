@@ -3,6 +3,7 @@
 
 const { store } = require('./store');
 const { todayStr, dateStrDaysAgo, eventStartDay, sortMoods } = require('./dates');
+const { expandEvents } = require('./recurrence');
 
 // 情绪分值只用于「情绪与完成率」的轻量对照，不代表心理测量
 const MOOD_SCORE = {
@@ -26,7 +27,8 @@ function computeStats(days = 30) {
   const inPeriod = (dateStr) => (!from || dateStr >= from) && dateStr <= today;
 
   // 成就事件是派生记录，不进入数据统计（只在日历与拼图里出现）
-  const events = store.events.filter((ev) => !ev.achievementKind && inPeriod(eventStartDay(ev)));
+  // 重复日程按规则展开为区间内的每一次：完成一次算一次、跳过的不算、顺延的按顺延后的日期算
+  const events = expandEvents(store.events, from || null, today).filter((ev) => !ev.achievementKind && inPeriod(eventStartDay(ev)));
   const total = events.length;
   const completed = events.filter((e) => e.completed).length;
   const pending = total - completed;

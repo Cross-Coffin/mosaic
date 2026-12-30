@@ -5,6 +5,7 @@ import { refresh } from './bind.js';
 import { closeCalDayPop } from './calendar.js';
 import { $, api, fmtDate, pad, state, toast, todayStr, saveUiPref } from './core.js';
 import { getTrackLeadMinutes, initEventReminderFields, isMultiDayForm, isTrackEnabled } from './reminder-form.js';
+import { getRepeatFromForm, initRepeatFields, refreshRepeatUI } from './repeat-form.js';
 import { closeMosaicSelects, syncMosaicSelect } from './select.js';
 
 const EVENT_TYPE_KEY = 'mosaic.lastEventType';
@@ -57,10 +58,12 @@ function openEventModal(dateStr, eventId) {
   closeMosaicSelects();
   closeCalDayPop();
   state.conflictCache = [];
-  const ev = eventId ? state.events.find((e) => e.id === eventId) : null;
-  state.editingEventId = ev ? eventId : null;
+  // 点开的是重复日程的某一次 → 编辑的是整条系列（主记录）
+  const clicked = eventId ? state.events.find((e) => e.id === eventId) : null;
+  const ev = clicked && clicked.seriesId ? (state.series.find((m) => m.id === clicked.seriesId) || clicked) : clicked;
+  state.editingEventId = ev ? ev.id : null;
 
-  $('#event-modal-title').textContent = ev ? '编辑事件' : '新建事件';
+  $('#event-modal-title').textContent = ev ? (ev.repeat ? '编辑重复日程' : '编辑事件') : '新建事件';
   $('#event-modal-kicker').textContent = ev ? 'EDIT EVENT' : 'NEW EVENT';
   $('#ev-title').value = ev ? ev.title : '';
   $('#ev-description').value = ev ? (ev.description || '') : '';
@@ -93,6 +96,8 @@ function openEventModal(dateStr, eventId) {
     $('#ev-end').value = `${fmtDate(end)}T${pad(end.getHours())}:${pad(end.getMinutes())}`;
   }
 
+  initRepeatFields(ev);
+  syncMosaicSelect('ev-repeat');
   initEventReminderFields(ev);
   $('#ev-conflicts').hidden = true;
   $('#btn-delete-event').hidden = !ev;
@@ -124,6 +129,8 @@ async function checkConflicts() {
   // 前端本地预检（后端保存时仍会再检测）
   const conflicts = state.events.filter((e) => {
     if (e.id === state.editingEventId) return false;
+    // 正在编辑的重复日程：它自己展开出的各次不算冲突
+    if (state.editingEventId && e.seriesId === state.editingEventId) return false;
     if (e.completed) return false;
     return start < e.end && e.start < end;
   });
@@ -140,6 +147,7 @@ async function checkConflicts() {
 
 async function saveEvent() {
   const multi = isMultiDayForm();
+  const repeat = getRepeatFromForm();
   const body = {
     title: $('#ev-title').value,
     description: $('#ev-description').value,
@@ -150,6 +158,7 @@ async function saveEvent() {
     type: $('#ev-type').value,
     important: $('#ev-important').checked,
     urgent: $('#ev-urgent').checked,
+    repeat,
     reminderEnabled: multi ? false : isTrackEnabled('single'),
     reminderMinutes: multi ? getTrackLeadMinutes('start') : getTrackLeadMinutes('single'),
   };
@@ -163,6 +172,9 @@ async function saveEvent() {
   if (!body.title.trim()) { toast('请填写标题'); return; }
   if (!body.start || !body.end) { toast('请填写起止时间'); return; }
   if (body.end <= body.start) { toast('结束时间需晚于开始时间'); return; }
+  if (repeat && multi) { toast('重复日程暂只支持单日事件'); return; }
+  if (repeat && repeat.freq === 'weekly' && (!repeat.weekdays || !repeat.weekdays.length)) { toast('请选择每周重复的星期'); return; }
+  if (repeat && repeat.until && repeat.until < body.start.slice(0, 10)) { toast('重复截止日不能早于开始日期'); return; }
   try { localStorage.setItem(EVENT_TYPE_KEY, body.type); } catch (_) {}
   saveUiPref({ lastEventType: body.type });
 
