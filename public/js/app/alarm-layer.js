@@ -270,6 +270,14 @@ async function completeAlarmEventFromPopup() {
   }
 }
 
+// 全天勾选已从界面移除：预览沿用被编辑事件原来的全天值（新建事件为 false）
+function editingEventAllDay() {
+  if (!state.editingEventId) return false;
+  const ev = state.events.find((e) => e.id === state.editingEventId)
+    || (state.series || []).find((m) => m.id === state.editingEventId);
+  return !!(ev && ev.allDay);
+}
+
 function openAlarmPreviewFromModal(trackKind = 'single') {
   const start = $('#ev-start').value;
   const end = $('#ev-end').value;
@@ -279,7 +287,7 @@ function openAlarmPreviewFromModal(trackKind = 'single') {
     title: $('#ev-title').value.trim() || '一杯热咖啡，慢慢进入状态',
     start,
     end,
-    allDay: $('#ev-allday').checked,
+    allDay: editingEventAllDay(),
     location: $('#ev-location').value.trim(),
     type: $('#ev-type').value,
     track: kind === 'single' ? null : kind,

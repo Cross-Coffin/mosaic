@@ -146,16 +146,15 @@
 
 /* 2×2 彩砖色块：每个选项用自己的语义色 */
 .select-swatch {
-  --opt: var(--accent);
   width: 22px; height: 22px; flex: 0 0 22px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px;
   padding: 3px; border-radius: 7px;
-  background: color-mix(in srgb, var(--opt) 12%, #fff);
-  border: 1px solid color-mix(in srgb, var(--opt) 24%, #fff);
+  background: color-mix(in srgb, var(--opt, var(--accent)) 12%, #fff);
+  border: 1px solid color-mix(in srgb, var(--opt, var(--accent)) 24%, #fff);
 }
-.select-swatch i { display: block; border-radius: 1.6px; background: var(--opt); }
-.select-swatch i:nth-child(2) { background: color-mix(in srgb, var(--opt) 52%, #fff); }
-.select-swatch i:nth-child(3) { background: color-mix(in srgb, var(--opt) 72%, #fff); }
-.select-swatch i:nth-child(4) { background: color-mix(in srgb, var(--opt) 88%, #fff); }
+.select-swatch i { display: block; border-radius: 1.6px; background: var(--opt, var(--accent)); }
+.select-swatch i:nth-child(2) { background: color-mix(in srgb, var(--opt, var(--accent)) 52%, #fff); }
+.select-swatch i:nth-child(3) { background: color-mix(in srgb, var(--opt, var(--accent)) 72%, #fff); }
+.select-swatch i:nth-child(4) { background: color-mix(in srgb, var(--opt, var(--accent)) 88%, #fff); }
 
 /* 弹层挂在 body 下、fixed 定位，不被 .modal-body 的滚动裁切 */
 .select-menu {
@@ -221,7 +220,7 @@
 }
 .modal-context b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 600; }
 
-/* 重要 / 紧急 / 全天：勾选后变成带各自颜色的彩砖片 */
+/* 重要 / 紧急：勾选后变成带各自颜色的彩砖片 */
 .modal .checks { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 2px 0 4px; }
 .modal .check {
   display: inline-flex; align-items: center; gap: 8px; padding: 8px 13px 8px 10px;
@@ -239,8 +238,10 @@
 }
 #event-modal .check:nth-child(1) { --chip: #ff6b6b; }
 #event-modal .check:nth-child(2) { --chip: #ffa94d; }
-#event-modal .check:nth-child(3) { --chip: #6c5ce7; }
 #milestone-modal .check:nth-child(1) { --chip: #2ecc71; }
+
+/* 事件弹窗一级区：类型下拉与「重要 / 紧急」并排，标记与下拉框垂直居中对齐 */
+.modal .ev-flags { display: flex; align-items: center; gap: 10px; padding-top: 24px; }
 
 .conflict-warn {
   background: #fff3e0; border: 1px solid #ffd08a; color: #9a6a00;
@@ -248,7 +249,7 @@
 }
 .conflict-warn b { display: block; margin-bottom: 4px; }
 
-/* 事件弹窗：更多选项（地点 / 类型 / 描述 / 重要·紧急·全天）渐进披露 */
+/* 事件弹窗：更多选项（地点 / 描述）渐进披露 */
 .ev-more-toggle {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
   margin-top: 10px; padding: 8px 12px; border: 1px dashed #d9deea; border-radius: 10px;

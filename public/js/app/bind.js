@@ -112,9 +112,9 @@ function bind() {
   bindReminderControls();
   bindRepeatControls();
 
-  // 事件弹窗「更多选项」：折叠 / 展开，折叠时摘要仍显示已填 / 已勾的字段
+  // 事件弹窗「更多选项」：折叠 / 展开，折叠时摘要仍显示已填的地点 / 描述
   $('#ev-more-toggle').addEventListener('click', () => setEventMoreOpen($('#ev-more-panel').hidden));
-  ['#ev-location', '#ev-description', '#ev-type', '#ev-important', '#ev-urgent', '#ev-allday'].forEach((sel) => {
+  ['#ev-location', '#ev-description'].forEach((sel) => {
     const el = $(sel);
     el.addEventListener('input', refreshEventMoreSummary);
     el.addEventListener('change', refreshEventMoreSummary);
