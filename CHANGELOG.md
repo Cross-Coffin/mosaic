@@ -2,6 +2,20 @@
 
 本项目的显著变更记录在此。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.0.6] - 2026-12-30
+
+修复设置里音量滑块拖不动、一拖就弹回旧值的问题。
+
+### 修复
+
+- `syncSettingsUI()` 原先优先读 `state.settings.ui` 的已保存偏好，导致 `input` 事件刚把新值写进 localStorage 就被旧偏好覆盖回滑块；松手 `change` 提交时拿到的仍是旧值。改为拖动期间以 localStorage 实时值为准，启动 / 导入恢复时仍由 `applyPersistedUi()` 把数据层偏好写回缓存。
+- 文档同步：`docs/ART-DIRECTION.md`、`docs/DATA-MODEL.md`。
+
+### 验证
+
+- `npm run check` 全绿（104 项测试 + 密钥扫描），新增 `test/volume-slider.test.js`。
+- 无头 Edge + CDP 实测：滑块从 100% 拖到 40%，`input` 后滑块/数值/填充均为 40%，松手后 `settings.ui.alarmVolume = 40` 落盘。
+
 ## [2.0.5] - 2026-12-30
 
 左上角 MOSAIC 入口的彩砖特效恢复，只在 MOSAIC 版面内部保持安静。
