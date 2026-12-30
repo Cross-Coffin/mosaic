@@ -18,8 +18,8 @@
   .cal-week-bars { column-gap: 4px; top: 30px; }
   .cal-bar { font-size: 10px; padding: 0 4px 0 10px; }
   .cal-bar::before { left: 3px; width: 3px; height: 9px; }
-  .cal-bar.cont-l { margin-left: -2px; padding-left: 5px; }
-  .cal-bar.cont-r { margin-right: -2px; }
+  .cal-bar.has-next { padding-right: 13px; }
+  .cal-bar.has-next::after { right: 4px; width: 3.5px; height: 3.5px; }
   .cal-head .dow { font-size: 10px; }
   .bar-name { width: 84px; }
   .mood-compose { flex-wrap: wrap; }
