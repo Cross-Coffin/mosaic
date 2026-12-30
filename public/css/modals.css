@@ -240,8 +240,34 @@
 #event-modal .check:nth-child(2) { --chip: #ffa94d; }
 #milestone-modal .check:nth-child(1) { --chip: #2ecc71; }
 
-/* 事件弹窗一级区：类型下拉与「重要 / 紧急」并排，标记与下拉框垂直居中对齐 */
-.modal .ev-flags { display: flex; align-items: center; gap: 10px; padding-top: 24px; }
+/* 事件弹窗一级区：类型与「重要 / 紧急」并排；两枚标记做成与下拉等高的彩砖开关，撑满右栏 */
+.modal .ev-meta-row > div:last-child { display: flex; flex-direction: column; justify-content: flex-end; }
+.modal .ev-flags { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; }
+#event-modal .ev-flags .check {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 8px;
+  height: 40px; margin: 0; padding: 0 10px; border-radius: 10px;
+  border: 1px solid #e2e5ef; background: #fbfcff;
+  font-size: 13px; font-weight: 600; color: #5b6172;
+  cursor: pointer; transition: background .15s, border-color .15s, color .15s, box-shadow .15s;
+}
+#event-modal .ev-flags .check:hover { border-color: color-mix(in srgb, var(--chip, var(--modal-accent)) 40%, var(--border)); }
+#event-modal .ev-flags .check input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+#event-modal .ev-flags .check::before {
+  content: ""; width: 16px; height: 16px; flex: 0 0 16px; border-radius: 5px;
+  border: 1.5px solid #cdd3e1; background: #fff;
+  transition: background .15s, border-color .15s;
+}
+#event-modal .ev-flags .check:has(input:checked) {
+  color: #2b2f3a; border-color: color-mix(in srgb, var(--chip, var(--modal-accent)) 55%, #fff);
+  background: color-mix(in srgb, var(--chip, var(--modal-accent)) 10%, #fff);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--chip, var(--modal-accent)) 16%, transparent);
+}
+#event-modal .ev-flags .check:has(input:checked)::before {
+  content: "✓"; display: grid; place-items: center;
+  background: var(--chip, var(--modal-accent)); border-color: var(--chip, var(--modal-accent));
+  color: #fff; font-size: 11px; font-weight: 800; line-height: 1;
+}
+#event-modal .ev-flags .check:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .conflict-warn {
   background: #fff3e0; border: 1px solid #ffd08a; color: #9a6a00;
