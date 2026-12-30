@@ -3,7 +3,11 @@
 'use strict';
 
 const { store, persist } = require('./store');
-const { todayStr, eventOnDate, isDeferredOnDate, isMultiDaySpan } = require('./dates');
+const { todayStr, eventOnDate, eventStartDay, isDeferredOnDate, isMultiDaySpan } = require('./dates');
+const { expandEvents, addDays } = require('./recurrence');
+
+// 重复日程：每次提前生成未来多少天的排程/即将到来列表
+const OCCURRENCE_HORIZON_DAYS = 14;
 
 const REMINDER_LEAD_MAX_MIN = 72 * 60;
 const REMINDER_LEAD_DEFAULT_MIN = 10;
@@ -158,6 +162,64 @@ function collectReminders(nowMs = Date.now()) {
   const todayKey = todayStr();
   for (const ev of store.events) {
     if (ev.achievementKind) continue; // 成就事件永不提醒
+    if (ev.repeat) {
+      // 重复日程：展开今天起 14 天内的每一次；单次提醒状态存在主记录的 occurrenceReminders[原始日期] 上
+      if (!ev.occurrenceReminders || typeof ev.occurrenceReminders !== 'object' || Array.isArray(ev.occurrenceReminders)) ev.occurrenceReminders = {};
+      const states = ev.occurrenceReminders;
+      const staleBefore = addDays(todayKey, -60);
+      for (const k of Object.keys(states)) if (k < staleBefore) { delete states[k]; changed = true; }
+      const lead = clampReminderLead(ev.reminderMinutes, REMINDER_LEAD_DEFAULT_MIN);
+      // 从昨天开始展开：昨天顺延到今天的那一次也要排上提醒；再滤掉实际日期在今天的之前
+      const occurrences = expandEvents([ev], addDays(todayKey, -1), addDays(todayKey, OCCURRENCE_HORIZON_DAYS))
+        .filter((occ) => eventStartDay(occ) >= todayKey);
+      for (const occ of occurrences) {
+        const key = occ.occurrenceDate;
+        const st = states[key] || null;
+        if (!ev.reminderEnabled) {
+          if (st && (st.status === 'scheduled' || st.status === 'ringing')) { delete states[key]; changed = true; }
+          continue;
+        }
+        if (occ.completed) {
+          if (st && (st.status === 'scheduled' || st.status === 'ringing')) { st.status = 'stopped'; st.nextAt = null; changed = true; }
+          continue;
+        }
+        const startMs = new Date(occ.start).getTime();
+        let status = st ? st.status : null;
+        let nextAt = st ? st.nextAt : null;
+        if (!st) {
+          if (!Number.isFinite(startMs) || startMs <= nowMs) status = 'expired';
+          else { status = 'scheduled'; nextAt = Math.max(nowMs, startMs - lead * 60000); }
+        }
+        if (status === 'scheduled' && nextAt != null && Number(nextAt) <= nowMs) {
+          if (nowMs - Number(nextAt) > graceMs) {
+            if (st) { st.status = 'missed'; st.nextAt = null; changed = true; }
+            status = 'missed';
+          } else {
+            if (!st) {
+              states[key] = { status: 'scheduled', nextAt, lastFiredAt: null, count: 0, snoozeMin: normalizeSnoozePref(ev.reminderSnoozeMin) };
+            }
+            const cur = states[key];
+            cur.status = 'ringing';
+            cur.lastFiredAt = nowMs;
+            cur.count = (cur.count || 0) + 1;
+            changed = true;
+            status = 'ringing';
+          }
+        }
+        const cur = states[key] || null;
+        if (cur && cur.status === 'ringing') {
+          active.push(Object.assign(reminderPayload(occ), {
+            reminderLastFiredAt: cur.lastFiredAt == null ? null : Number(cur.lastFiredAt),
+            reminderSnoozeMin: normalizeSnoozePref(cur.snoozeMin != null ? cur.snoozeMin : ev.reminderSnoozeMin),
+            reminderCount: cur.count || 1,
+            reminderNextAt: null,
+          }));
+        } else if (cur ? cur.status === 'scheduled' : status === 'scheduled') {
+          upcoming.push({ id: occ.id, reminderKey: occ.id, track: null, reminderNextAt: Number(cur ? cur.nextAt : nextAt), start: occ.start });
+        }
+      }
+      continue;
+    }
     const deferredToday = isDeferredOnDate(ev, todayKey);
     if (isMultiDaySpan(ev.start, ev.end) && ev.reminderTracks) {
       for (const key of ['start', 'due']) {
@@ -243,7 +305,9 @@ function collectReminders(nowMs = Date.now()) {
   active.sort((a, b) => (Number(a.reminderLastFiredAt || 0) - Number(b.reminderLastFiredAt || 0)) || String(a.start).localeCompare(String(b.start)));
   const upcomingTop = upcoming.sort((a, b) => a.reminderNextAt - b.reminderNextAt).slice(0, 30);
   let todayTotal = 0, todayDone = 0;
-  for (const ev of store.events) {
+  // 与「今日」视图共用展开结果：重复日程按今天实际落到的那一次计数（跳过的不算、顺延到明天的不算今天）
+  // 从昨天开始展开：昨天顺延到今天的那一次也要算进今天；eventOnDate 再按实际日期过滤
+  for (const ev of expandEvents(store.events, addDays(todayKey, -1), todayKey)) {
     if (ev.achievementKind) continue; // 成就事件只在日历与拼图里出现，不计入今日进度
     if (eventOnDate(ev, todayKey) && !isDeferredOnDate(ev, todayKey)) {
       todayTotal += 1;

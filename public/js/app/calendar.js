@@ -33,7 +33,7 @@ function openCalDayPop(ds, anchorEl) {
       <button type="button" class="cdp-item" data-edit="${e.id}" style="--ev-color:${TYPE_COLOR[e.type] || '#a8b0bf'}">
         <span class="cdp-dot" aria-hidden="true"></span>
         <span class="cdp-t">${escapeHtml(e.title)}</span>
-        <span class="cdp-tm">${isMultiDayEvent(e) ? '跨天' : (e.allDay ? '全天' : fmtTime(e.start))}</span>
+        <span class="cdp-tm">${isMultiDayEvent(e) ? '跨天' : (e.allDay ? '全天' : fmtTime(e.start))}${e.seriesId ? ' · 重复' : ''}</span>
       </button>`;
     }).join('') || '<div class="cdp-empty">当日暂无事件</div>'}
     </div>

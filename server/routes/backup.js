@@ -10,6 +10,7 @@ const {
 } = require('../store');
 const { sendJson, readBody } = require('../http');
 const { syncAchievements } = require('../achievements');
+const { isValidDateStr } = require('../dates');
 
 function isPlainObject(v) {
   return !!v && typeof v === 'object' && !Array.isArray(v);
@@ -35,6 +36,25 @@ function validateImportData(d) {
     }
     if (ev.achievementKind === undefined && ev.completedAt !== undefined && typeof ev.completedAt !== 'string') {
       return '备份里的事件完成时间格式不正确';
+    }
+    if (ev.repeat !== undefined && ev.repeat !== null) {
+      if (!isPlainObject(ev.repeat)) return '备份里的重复设置格式不正确';
+      if (!['daily', 'weekly', 'monthly'].includes(ev.repeat.freq)) return '备份里的重复频率不合法';
+      if (ev.repeat.freq === 'weekly') {
+        if (!Array.isArray(ev.repeat.weekdays) || ev.repeat.weekdays.length === 0) return '备份里的每周重复缺少星期';
+        for (const w of ev.repeat.weekdays) if (!Number.isInteger(w) || w < 0 || w > 6) return '备份里的星期设置不合法';
+      }
+      if (ev.repeat.until !== null && ev.repeat.until !== undefined && !isValidDateStr(ev.repeat.until)) {
+        return '备份里的重复截止日格式不正确';
+      }
+      for (const key of ['completedOccurrences', 'skippedOccurrences']) {
+        if (ev[key] !== undefined && (!Array.isArray(ev[key]) || ev[key].some((d) => !isValidDateStr(d)))) {
+          return '备份里的重复日程日期记录不合法';
+        }
+      }
+      for (const key of ['occurrenceMoves', 'completedAtOccurrences', 'occurrenceReminders']) {
+        if (ev[key] !== undefined && !isPlainObject(ev[key])) return '备份里的重复日程状态不合法';
+      }
     }
   }
   for (const g of d.goals) {

@@ -1,6 +1,6 @@
-# Mosaic 数据模型与 API（schemaVersion 4）
+# Mosaic 数据模型与 API（schemaVersion 5）
 
-> 所有数据在本机 `data/`（打包后是 exe 旁 `data/`）。当前格式版本 **4**（v1.4.0 起；v2 自 v1.2.0 起），版本号在 `data/meta.json`。迁移与备份细节见 [DATA-SAFETY.md](DATA-SAFETY.md)。
+> 所有数据在本机 `data/`（打包后是 exe 旁 `data/`）。当前格式版本 **5**（v1.8.0 起；v2 自 v1.2.0 起），版本号在 `data/meta.json`。迁移与备份细节见 [DATA-SAFETY.md](DATA-SAFETY.md)。
 
 ## 文件
 
@@ -49,6 +49,12 @@
 | `completed` | boolean | 完成 |
 | `completedAt` | ISO 字符串，可选 | 完成时间（v3 新增）。`PATCH /events/:id/complete` 每次传 `completed:true` 写入当前时间，传 `false` 删除该字段；旧数据按 `updatedAt \|\| createdAt` 近似 |
 | `deferredDates` | string[] | 在哪些日期（`YYYY-MM-DD`）被「今天不做」隐藏，仅当天生效；当日提醒同步暂停（保留轨道状态与 `nextAt`），取消延期且未过宽限期可恢复 |
+| `repeat` | `{ freq, weekdays?, until? } \| null` | **重复规则（v5 新增）**。`freq`：`'daily' \| 'weekly' \| 'monthly'`；`weekdays` 仅 `weekly` 使用，0=周日…6=周六、升序去重；`until` 为 `'YYYY-MM-DD'`，省略/空串表示一直重复。只允许单日事件（`start`/`end` 同一天）。非重复事件为 `null` |
+| `skippedOccurrences` | string[] | **（v5）** 被跳过的「这一次」的原始日期（`YYYY-MM-DD`，升序） |
+| `occurrenceMoves` | `{ [originDate]: 'YYYY-MM-DD' }` | **（v5）** 顺延映射：原日期 → 顺延后的日期；每次顺延 +1 天，可撤销（删除键） |
+| `completedOccurrences` | string[] | **（v5）** 已完成的「这一次」的原始日期 |
+| `completedAtOccurrences` | `{ [originDate]: ISO }` | **（v5）** 各次完成时间 |
+| `occurrenceReminders` | `{ [originDate]: { enabled, minutes, status, nextAt, lastFiredAt, count, snoozeMin? } }` | **（v5）** 各次独立的提醒状态（字段同单日提醒）；某一次完成后状态置 `stopped`，取消完成时删除该次覆盖让其重新排程 |
 | `reminderEnabled` | boolean | 单日/单轨提醒开关 |
 | `reminderMinutes` | number | 提前量 0–4320 分钟 |
 | `reminderStatus` | `'off' \| 'scheduled' \| 'ringing' \| 'expired' \| 'stopped' \| 'missed'` | `missed` 为 v1.2 新增：到点超过宽限期（默认 10 分钟）仍未触发则标记并静音，不再补响 |
@@ -57,6 +63,15 @@
 | `reminderTracks` | `{start:{enabled,minutes,status,nextAt,lastFiredAt,count}, due:{...}} \| null` | 跨天事件双轨（开始前 / 截止前），单日为 `null` |
 | `achievementKind` | `'milestone' \| 'goal'`，可选 | 仅成就记录（v3 新增，只读派生数据），见下节 |
 | `achievementRef` | string，可选 | 成就记录的来源键：里程碑 `ms:<goalId>:<milestoneId>` 或目标 `goal:<goalId>`（v4 新增，替代 v3 的 `achievementRefId`） |
+
+## 重复日程 repeat（v5 新增）
+
+- **主记录**：`events.json` 里只存一条带 `repeat` 的主记录，`start` / `end` 是系列的锚点（首日 + 起止时间）。不复制事件、不建新文件。
+- **展开（纯函数 `server/recurrence.js`）**：`expandEvents(events, from, to)` 把重复主记录按规则展开成「这一次」的虚拟事件：`id = 主记录id~原始日期`、`seriesId = 主记录id`、`occurrenceDate = 原始日期`、`start` / `end` 落在 `原始日期`（或 `occurrenceMoves[原始日期]`）的同一时段，并带 `seriesStart` / `seriesEnd`；`completed` / `completedAt` 取自 `completedOccurrences` / `completedAtOccurrences`；`skippedOccurrences` 里的原始日期不出现；提醒字段取自 `occurrenceReminders[原始日期]`（无则继承主记录的单日提醒配置）。`resolveEvent(events, id)` 同时接受主记录 id 与单次 id。`patternDates(repeat, startDay, maxDay)` 生成日期：每天逐日；每周几取 `weekdays`；每月同日遇当月没有这一天跳过；都受 `until` 与 `maxDay` 限制。
+- **查询**：`GET /events` 返回 `expandEvents(store.events, from, to)`；带 `from` / `to`（`YYYY-MM-DD`，按天闭区间相交）只展开区间内的每一次，不带 `to` 时最多展开到今天 +90 天；`GET /events?scope=series` 只返回带 `repeat` 的主记录数组（供前端编辑 / 撤销单次调整）。
+- **写操作**：`PUT` / `DELETE /events/:id` 必须用主记录 id（编辑 / 删除整条系列；`PUT` 传 `repeat:null` 则回到单次事件并清掉单次状态字段）；`PATCH .../complete`、`POST .../skip`、`POST .../defer` 对重复日程**必须**用单次 id（`主记录id~原始日期`），传主记录 id 返回 400。`skip`：`{ skipped: true }` 跳过（同时清掉该次的顺延与提醒覆盖），`{ skipped: false }` 恢复。`defer`：`{ deferred: true }` 在 `occurrenceMoves` 里把该次顺延 +1 天（只影响这一次），`{ deferred: false }` 撤销。`complete`：`{ completed: true }` 把该次加入 `completedOccurrences` 并写 `completedAtOccurrences[origin]`、停止该次待响提醒；`{ completed: false }` 移除并删除提醒覆盖（重新排程）。
+- **参与范围**：冲突检测 `findConflicts` 按展开后的每一次比较（编辑系列时排除自己的各次）；统计 `computeStats` 按展开后的每一次计数（跳过的不算）；搜索 `GET /search` 按展开后的每一次匹配；提醒 `collectReminders` 按今天（及昨天顺延到今天）展开的每一次排程，`upcoming` 里是单次 id；MOSAIC 时间砖带用 `completedOccurrences` / `completedAtOccurrences` 为每次完成各收一块砖。今日 / 四象限显示今天（含顺延到今天）的每一次，并在「今日调整」栏列出今天被跳过 / 被顺延的次供恢复或撤销。
+- **限制**：重复只支持单日事件（`isMultiDaySpan(start, end)` 为真时 `normalizeRepeat` 返回错误）；暂不支持每 N 天 / 每 N 周、月末对齐、仅改某一次内容（例外日期）。
 
 ## 成就记录 achievement（v3 新增，v4 调整）
 
@@ -127,11 +142,12 @@
 
 ## 迁移
 
-- `SCHEMA_VERSION = 4`。`MIGRATIONS[1]`：补 `completed` / `deferredDates` / `reminderTracks` / `milestones` / `done` / `archived` / `settings.hallFeatured`。`MIGRATIONS[2]`：补 `trash: []` 与 `settings.ui`（用 `DEFAULT_UI` 补齐）。
+- `SCHEMA_VERSION = 5`。`MIGRATIONS[1]`：补 `completed` / `deferredDates` / `reminderTracks` / `milestones` / `done` / `archived` / `settings.hallFeatured`。`MIGRATIONS[2]`：补 `trash: []` 与 `settings.ui`（用 `DEFAULT_UI` 补齐）。
 - `MIGRATIONS[3]`（v3，v1.4.0 新增）：已 `completed` 但缺 `completedAt` 的普通事件按 `updatedAt → createdAt → 当前时间` 补上，已有的不覆盖；再调用纯函数 `reconcileAchievements(data.events, data.goals)` 从已达成目标 / 已完成里程碑重建全部成就记录（重复、非法派生记录被清理）。幂等，重复执行结果不变。
 - `MIGRATIONS[4]`（v4，MOSAIC 重构新增）：再补一次普通事件缺失的 `completedAt`，随后调用幂等 `reconcileAchievements(data.events, data.goals, { now })` 把全部既有成就重建为 v4 结构（`achievementRef`、`[completedAt−1h, completedAt)` 本地时段、新标题前缀、清除 `achievementRefId` 与全部 `reminder*` 字段）。
+- `MIGRATIONS[5]`（v5，v1.8.0 新增）：重复日程。旧事件（非成就记录）没有 `repeat` 时补 `repeat: null`；带 `repeat` 的主记录补齐 `completedOccurrences: []`、`skippedOccurrences: []`、`occurrenceMoves: {}`、`completedAtOccurrences: {}`、`occurrenceReminders: {}`。幂等，不复制事件。
 - 启动时 `runStartupMigrations()` 读 `meta.json`，`current < SCHEMA_VERSION` 时逐级执行并写盘；`meta` 版本高于程序版本时跳过迁移并进入只读保护（不写盘，非 GET/HEAD 的 `/api` 请求 503，`GET /health` 返回 `readOnly:true` 与原因）。
-- 导入备份时同样走 `migrateData`，任何声明的版本都依次执行到 v4 迁移；导入成功后路由再 `syncAchievements()` 一次，修复不一致的成就记录。
+- 导入备份时同样走 `migrateData`，任何声明的版本都依次执行到 v5 迁移；导入成功后路由再 `syncAchievements()` 一次，修复不一致的成就记录。
 - 改结构必须：`SCHEMA_VERSION + 1` → 写幂等 `MIGRATIONS[n]` → 同步 `backup.js` 的校验与 `snapshotBeforeImport` → 加测试。
 
 ## API 一览
@@ -140,11 +156,12 @@
 
 | 方法与路径 | 说明 |
 |---|---|
-| `GET /events` | 全部日程 |
-| `POST /events` | 新建；返回 `{ event, conflicts }`（201）；与已有日程重叠时 409 冲突 |
-| `PUT /events/:id` | 编辑（成就记录 400） |
-| `PATCH /events/:id/complete` | `{ completed }`；`true` 写入 `completedAt=now`，`false` 删除该字段（成就记录 400） |
-| `POST /events/:id/defer` | `{ date, deferred }` 当天隐藏/恢复（`deferred:false` 恢复）；成就记录 400 |
+| `GET /events` | `expandEvents(events, from, to)`：`?from=&to=`（`YYYY-MM-DD` 闭区间）展开重复日程的每一次；`?scope=series` 只返回重复主记录数组；不带区间时重复日程展开到今天 +90 天 |
+| `POST /events` | 新建；返回 `{ event, conflicts }`（201）；与已有日程重叠时 409 冲突（重复日程按展开后的每一次参与）；`repeat` 不合法 / 跨天重复返回 400 |
+| `PUT /events/:id` | 编辑（成就记录 400）；重复日程用主记录 id 编辑整条系列，`repeat:null` 回到单次事件 |
+| `PATCH /events/:id/complete` | `{ completed }`；普通事件：`true` 写入 `completedAt=now`，`false` 删除该字段；重复日程：必须用单次 id（`主记录id~原始日期`），写 `completedOccurrences` / `completedAtOccurrences` 并停/重排该次提醒（成就记录 400） |
+| `POST /events/:id/skip` | `{ skipped }`：仅重复日程的某一次（单次 id）；跳过 / 恢复（成就记录 400） |
+| `POST /events/:id/defer` | 普通事件 `{ date, deferred }` 当天隐藏/恢复；重复日程必须用单次 id：`{ deferred:true }` 该次顺延到明天，`{ deferred:false }` 撤销；成就记录 400 |
 | `POST /events/:id/reminder` | `{ action: 'snooze' \| 'stop', track?, minutes? }`；成就记录 400 |
 | `DELETE /events/:id` | 软删除 → 回收站，返回 `{ ok, trashId }`；成就记录 400、不进回收站 |
 | `GET /goals` / `POST /goals` / `PUT /goals/:id` / `DELETE /goals/:id` | 目标 CRUD（POST 返回目标对象，201；DELETE 软删） |

@@ -3,6 +3,7 @@
 
 const { store } = require('../store');
 const { sendJson } = require('../http');
+const { repeatText } = require('../recurrence');
 
 function includesQ(text, q) {
   return typeof text === 'string' && text.toLowerCase().includes(q);
@@ -25,7 +26,7 @@ module.exports = function handleSearch({ method, url, res }) {
         type: 'event',
         id: ev.id,
         title: ev.title,
-        subtitle: [when, ev.location].filter(Boolean).join(' · '),
+        subtitle: [when, ev.repeat ? repeatText(ev) : '', ev.location].filter(Boolean).join(' · '),
         date: start.slice(0, 10),
         completed: !!ev.completed,
       });

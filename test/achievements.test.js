@@ -333,7 +333,7 @@ test('HTTP：成就派生/只读/过滤（今日/提醒/搜索/统计）、取�
 
     // 备份导出包含 v4 与 achievementRef，导入往返保留
     const backup = await api('GET', '/backup');
-    assert.equal(backup.data.schemaVersion, 4);
+    assert.equal(backup.data.schemaVersion, 5);
     assert.equal(backup.data.data.events.filter((e) => e.achievementKind).length, 2);
     assert.ok(backup.data.data.events.filter((e) => e.achievementKind).every((e) => typeof e.achievementRef === 'string'));
     const reimp = await api('POST', '/backup', backup.data);

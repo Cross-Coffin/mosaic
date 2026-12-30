@@ -1,7 +1,8 @@
 // Mosaic · 核心状态、常量与通用小工具
 
 const state = {
-  events: [],
+  events: [], // 当前展开窗口内的事件（重复日程按规则展开成一次次）
+  series: [], // 重复日程主记录（未展开）：今日调整条 / 搜索定位 / 弹窗回填用
   goals: [],
   moods: [],
   settings: {},
@@ -135,4 +136,34 @@ function emptyState(text) {
   return `<div class="empty-state">${mosaicTiles()}<span class="empty-text">${text}</span></div>`;
 }
 
-export { state, MOODS, EXTRA_MOODS, OTHER_MOOD, REMINDER_LEAD_PRESETS, $, $$, api, toast, pad, fmtDate, todayStr, eventStartDay, eventEndDay, isMultiDayEvent, eventOnDate, isDeferredOn, dayDiff, fmtDateCn, fmtStamp, weekDayCn, mosaicTiles, emptyState, saveUiPref };
+// 日期字符串加减天数（本地日历，YYYY-MM-DD）
+function addDaysStr(ds, n) {
+  const [y, m, d] = ds.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() + n);
+  return fmtDate(dt);
+}
+
+// 重复日程「这一次」的 id → 主记录 id
+function occurrenceMasterId(id) {
+  const s = String(id || '');
+  const i = s.lastIndexOf('~');
+  return i < 0 ? s : s.slice(0, i);
+}
+
+// 重复规则的人话摘要（徽标 / 调整条 / 编辑提示共用）
+function repeatLabel(ev) {
+  const r = ev && ev.repeat;
+  if (!r) return '';
+  let s;
+  if (r.freq === 'daily') s = '每天';
+  else if (r.freq === 'weekly') s = '每周' + (Array.isArray(r.weekdays) ? r.weekdays : []).map((w) => '日一二三四五六'[w]).join('、');
+  else s = `每月${Number(String(ev.seriesStart || ev.start || '').slice(8, 10))}日`;
+  if (r.until) s += `，至 ${r.until.slice(5).replace('-', '/')}`;
+  return s;
+}
+
+// 某一天在重复主记录里的「这一次」虚拟 id
+function occurrenceId(masterId, dateStr) { return `${masterId}~${dateStr}`; }
+
+export { state, MOODS, EXTRA_MOODS, OTHER_MOOD, REMINDER_LEAD_PRESETS, $, $$, api, toast, pad, fmtDate, todayStr, eventStartDay, eventEndDay, isMultiDayEvent, eventOnDate, isDeferredOn, dayDiff, fmtDateCn, fmtStamp, weekDayCn, mosaicTiles, emptyState, saveUiPref, addDaysStr, occurrenceMasterId, repeatLabel, occurrenceId };

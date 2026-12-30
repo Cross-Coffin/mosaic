@@ -19,7 +19,7 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
 const BACKUP_KEEP_DAYS = 14;
 const PRE_IMPORT_KEEP = 10;
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 const TRASH_RETENTION_DAYS = 30;
 
 const FILES = {
@@ -295,6 +295,22 @@ const MIGRATIONS = {
       if (t) ev.completedAt = t;
     }
     reconcileAchievements(data.events, data.goals, { now: ts });
+    return data;
+  },
+  // v5：重复日程（简单预设）。旧数据补 repeat:null；重复主记录补齐单次状态容器（幂等）
+  5(data) {
+    for (const ev of data.events) {
+      if (!ev || ev.achievementKind) continue;
+      if (ev.repeat && typeof ev.repeat === 'object' && !Array.isArray(ev.repeat)) {
+        if (!Array.isArray(ev.completedOccurrences)) ev.completedOccurrences = [];
+        if (!Array.isArray(ev.skippedOccurrences)) ev.skippedOccurrences = [];
+        if (!ev.occurrenceMoves || typeof ev.occurrenceMoves !== 'object' || Array.isArray(ev.occurrenceMoves)) ev.occurrenceMoves = {};
+        if (!ev.completedAtOccurrences || typeof ev.completedAtOccurrences !== 'object' || Array.isArray(ev.completedAtOccurrences)) ev.completedAtOccurrences = {};
+        if (!ev.occurrenceReminders || typeof ev.occurrenceReminders !== 'object' || Array.isArray(ev.occurrenceReminders)) ev.occurrenceReminders = {};
+      } else {
+        ev.repeat = null;
+      }
+    }
     return data;
   },
 };
