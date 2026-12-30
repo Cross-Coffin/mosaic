@@ -20,7 +20,7 @@ function overlap(s1, e1, s2, e2) {
 function findConflicts(start, end, excludeId) {
   return store.events.filter((ev) => {
     if (ev.id === excludeId) return false;
-    if (ev.completed) return false;
+    if (ev.completed || ev.achievementKind) return false;
     return overlap(start, end, ev.start, ev.end);
   });
 }

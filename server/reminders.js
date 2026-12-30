@@ -157,6 +157,7 @@ function collectReminders(nowMs = Date.now()) {
   const upcoming = [];
   const todayKey = todayStr();
   for (const ev of store.events) {
+    if (ev.achievementKind) continue; // 成就事件永不提醒
     const deferredToday = isDeferredOnDate(ev, todayKey);
     if (isMultiDaySpan(ev.start, ev.end) && ev.reminderTracks) {
       for (const key of ['start', 'due']) {

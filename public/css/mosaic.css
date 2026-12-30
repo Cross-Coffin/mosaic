@@ -1,89 +1,69 @@
-/* Mosaic · 统计页「成就拼图」与日历金色成就条 */
+/* Mosaic · 统计页 MOSAIC 纯色块拼图、数据统计区头与日历金色只读条 */
 
 :root {
-  /* 拼图色板：低饱和浅色，与情绪页保持同一色相家族；导出 PNG 时读取这些计算后的值 */
-  --mosaic-bg: var(--bg);
-  --mosaic-empty: #f0ede7;
-  --mosaic-neutral: #d9d5cc;
+  /* 七色情绪色温与成就金（色值与 puzzle.js 常量保持一致） */
+  --mosaic-temp-calm: #c3d1c0;
+  --mosaic-temp-happy: #e9c79f;
+  --mosaic-temp-warm: #e2b5b5;
+  --mosaic-temp-bright: #dfa38f;
+  --mosaic-temp-flat: #d8d4cb;
+  --mosaic-temp-tired: #b9c4d0;
+  --mosaic-temp-moved: #cbbcd6;
+  --mosaic-milestone: #e8c77a;
   --mosaic-goal: #f2b83c;
-  --mosaic-milestone: #c9a86a;
-  --mosaic-goal-ink: #3b2c07;
-  --mosaic-mood-happy: #e7c08b;
-  --mosaic-mood-calm: #b9cdb9;
-  --mosaic-mood-neutral: #d9d5cc;
-  --mosaic-mood-sad: #a9bdd6;
-  --mosaic-mood-angry: #d99c93;
-  --mosaic-mood-anxious: #cfc095;
-  --mosaic-mood-excited: #e6a27e;
-  --mosaic-mood-proud: #b7a6d6;
-  --mosaic-mood-loved: #e6b1b8;
-  --mosaic-mood-wronged: #aabfdc;
-  --mosaic-mood-tired: #b6bcc6;
-  --mosaic-mood-healed: #a9cdb6;
-  --mosaic-mood-other: #d9d5cc;
 
   /* 日历金色只读条 */
-  --ach-milestone: #c9a86a;
+  --ach-milestone: #e8c77a;
   --ach-goal: #f2b83c;
 }
 
-/* ---------- 拼图区块 ---------- */
+/* ---------- MOSAIC 区块 ---------- */
 .mosaic-panel { margin-bottom: 20px; }
-.mosaic-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 14px; }
-.mosaic-heading { display: flex; align-items: baseline; gap: 10px; }
-.mosaic-heading h2 { margin-bottom: 0; }
+.mosaic-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.mosaic-heading { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.mosaic-heading h2 { margin-bottom: 0; letter-spacing: 0.04em; }
+.mosaic-heading h2::before { background: linear-gradient(90deg, var(--mosaic-temp-calm) 0 33%, var(--mosaic-temp-happy) 33% 66%, var(--mosaic-goal) 66% 100%); box-shadow: none; }
+.mosaic-period { font-size: 12px; color: var(--text-sub); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mosaic-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .mosaic-ranges { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: #f0f2f8; }
 .mosaic-ranges .range-btn { padding: 4px 12px; }
-.mosaic-nav { display: inline-flex; align-items: center; gap: 4px; }
-.mosaic-nav-btn {
-  width: 28px; height: 28px; display: inline-grid; place-items: center; padding: 0;
-  border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: #4b5163;
-  font-family: inherit; font-size: 16px; line-height: 1; cursor: pointer;
-  transition: background .15s, color .15s, border-color .15s;
-}
-.mosaic-nav-btn:hover:not(:disabled) { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); background: #f7f6ff; }
-.mosaic-nav-btn:focus-visible, .mosaic-export-btn:focus-visible { outline: 2px solid rgba(108, 92, 231, 0.55); outline-offset: 1px; }
-.mosaic-nav-btn:disabled { opacity: .36; cursor: default; }
-.mosaic-period { min-width: 132px; padding: 0 2px; text-align: center; white-space: nowrap; font-size: 12.5px; font-weight: 600; color: #3f4455; font-variant-numeric: tabular-nums; }
+.mosaic-export-btn:focus-visible { outline: 2px solid rgba(108, 92, 231, 0.55); outline-offset: 1px; }
 .mosaic-export-btn { padding: 5px 11px; font-size: 12px; border-radius: 9px; white-space: nowrap; }
 .mosaic-export-btn:disabled { opacity: .55; cursor: default; }
 
 .mosaic-canvas { width: 100%; min-width: 0; }
 .mosaic-svg { display: block; width: 100%; height: auto; }
-.mosaic-bg { fill: var(--mosaic-bg, #f6f7fb); }
-.mosaic-tile { transition: fill-opacity .15s; }
-.mosaic-tile-empty { fill: var(--mosaic-empty, #f0ede7); }
-.mosaic-tile-milestone { fill: var(--mosaic-milestone, #c9a86a); }
-.mosaic-tile-goal { fill: var(--mosaic-goal, #f2b83c); }
-.mosaic-cap { font-family: inherit; pointer-events: none; user-select: none; }
-.mosaic-cap-date { fill: var(--text, #2b2f3a); }
-.mosaic-cap-goal { fill: var(--mosaic-goal-ink, #3b2c07); }
-.mosaic-cap-head, .mosaic-cap-axis { fill: var(--text-sub, #8a90a0); }
+.mosaic-svg [data-mosaic-block] { cursor: default; }
 
-/* 目标成就：亮金格子上扫过一道很轻的慢速高光 */
-.mosaic-shine {
-  pointer-events: none;
-  animation: mosaic-shine-sweep 7.5s ease-in-out infinite;
-  transform: translateX(calc(var(--tile-w, 80px) * -1));
-}
-@keyframes mosaic-shine-sweep {
-  0%, 18% { transform: translateX(calc(var(--tile-w, 80px) * -1)); }
-  82%, 100% { transform: translateX(var(--tile-w, 80px)); }
-}
-
-.mosaic-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px 18px; flex-wrap: wrap; margin-top: 12px; }
-.mosaic-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; font-size: 11.5px; color: var(--text-sub); }
+/* 图例一行、计数一行 */
+.mosaic-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; margin-top: 12px; }
+.mosaic-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 14px; font-size: 11.5px; color: var(--text-sub); }
 .mosaic-legend:empty { display: none; }
 .mosaic-legend-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.mosaic-legend-chip { width: 10px; height: 10px; flex: none; border-radius: 3px; display: inline-block; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35); }
-.mosaic-summary { margin-left: auto; font-size: 12px; color: var(--text-sub); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mosaic-legend-chip { width: 10px; height: 10px; flex: none; border-radius: 2.5px; display: inline-block; }
+.mosaic-summary { font-size: 12px; color: #4b5163; font-variant-numeric: tabular-nums; }
+
+/* 悬停 tooltip（仅悬停出现，色块本身无文字/角标/描边） */
+.mosaic-tip {
+  position: fixed; z-index: 1200; pointer-events: none;
+  max-width: min(320px, 88vw); padding: 9px 12px; border-radius: 9px;
+  background: rgba(32, 35, 46, 0.94); color: #f7f7fa;
+  box-shadow: 0 6px 22px rgba(20, 24, 40, 0.2);
+  font-size: 12px; line-height: 1.5;
+}
+.mosaic-tip-title { font-weight: 600; color: #fff; word-break: break-word; }
+.mosaic-tip-meta { margin-top: 2px; color: rgba(240, 241, 248, 0.82); font-size: 11.5px; }
+
+/* 数据统计区头：标题 + 近 7/30/90/全部 按钮（与上方 MOSAIC 周期互不影响） */
+.stats-data-section { margin-bottom: 4px; }
+.stats-section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin: 4px 2px 12px; }
+.stats-section-head h2 { margin-bottom: 0; }
 
 /* ---------- 日历：成就金色只读条 ---------- */
 .cal-bar.ach { cursor: default; font-weight: 600; }
 .cal-bar.ach:hover { box-shadow: none; }
 .cal-bar.ach-milestone {
-  --ev-color: var(--ach-milestone, #c9a86a);
+  --ev-color: var(--ach-milestone, #e8c77a);
   color: #5c4a24;
   background: color-mix(in srgb, var(--ev-color) 34%, #fff);
 }
@@ -105,19 +85,16 @@
   78%, 100% { transform: translateX(260%); }
 }
 .cdp-item.ach { cursor: default; }
-.cdp-item.ach-milestone { --ev-color: var(--ach-milestone, #c9a86a); }
+.cdp-item.ach-milestone { --ev-color: var(--ach-milestone, #e8c77a); }
 .cdp-item.ach-goal { --ev-color: var(--ach-goal, #f2b83c); }
 .cdp-item.ach:hover { background: color-mix(in srgb, var(--ev-color) 12%, #fff); }
 .cdp-item.ach .cdp-tm { color: color-mix(in srgb, var(--ev-color) 55%, #5b4a24); font-weight: 600; }
 
 @media (max-width: 720px) {
   .mosaic-controls { width: 100%; justify-content: space-between; }
-  .mosaic-period { min-width: 0; }
-  .mosaic-summary { margin-left: 0; white-space: normal; }
+  .stats-section-head { align-items: flex-start; flex-direction: column; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mosaic-shine { animation: none; display: none; }
   .cal-bar.ach-goal::after { animation: none; display: none; }
-  .mosaic-tile { transition: none; }
 }

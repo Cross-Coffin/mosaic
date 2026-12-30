@@ -28,7 +28,9 @@ function validateImportData(d) {
     }
     if (ev.achievementKind !== undefined) {
       if (!['milestone', 'goal'].includes(ev.achievementKind)) return '备份里的成就事件类型不合法';
-      if (typeof ev.achievementRefId !== 'string' || !ev.achievementRefId) return '备份里的成就事件缺少来源标识';
+      const hasRef = typeof ev.achievementRef === 'string' && !!ev.achievementRef;
+      const hasLegacyRef = typeof ev.achievementRefId === 'string' && !!ev.achievementRefId;
+      if (!hasRef && !hasLegacyRef) return '备份里的成就事件缺少来源标识';
       if (ev.completedAt !== undefined && typeof ev.completedAt !== 'string') return '备份里的成就事件完成时间格式不正确';
     }
     if (ev.achievementKind === undefined && ev.completedAt !== undefined && typeof ev.completedAt !== 'string') {

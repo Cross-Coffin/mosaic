@@ -232,39 +232,28 @@
             </div>
           </div>
           <div class="view-tools">
-            <div class="stats-range" role="group" aria-label="统计时间范围">
-              <button type="button" class="range-btn" data-stats-days="7">近 7 天</button>
-              <button type="button" class="range-btn is-active" data-stats-days="30" aria-pressed="true">近 30 天</button>
-              <button type="button" class="range-btn" data-stats-days="90">近 90 天</button>
-              <button type="button" class="range-btn" data-stats-days="0">全部</button>
-            </div>
             <span class="view-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
           </div>
         </header>
-        <!-- 拼图：完成当天的心情色与成就金色 -->
+        <!-- MOSAIC：纯色块拼图，一事件一块，普通色温 + 里程碑暖金 + 目标亮金 -->
         <section class="stat-panel mosaic-panel" id="mosaic-section" aria-labelledby="mosaic-title">
           <div class="mosaic-head">
             <div class="mosaic-heading">
-              <h2 id="mosaic-title">拼图</h2>
-              <span class="panel-en">MOSAIC</span>
+              <h2 id="mosaic-title">MOSAIC</h2>
+              <span class="mosaic-period" id="mosaic-period" aria-live="polite"></span>
             </div>
             <div class="mosaic-controls">
-              <div class="mosaic-ranges" role="group" aria-label="拼图周期">
-                <button type="button" class="range-btn" data-mosaic-range="week" aria-pressed="false">周</button>
-                <button type="button" class="range-btn is-active" data-mosaic-range="month" aria-pressed="true">月</button>
+              <div class="mosaic-ranges" role="group" aria-label="MOSAIC 视角">
+                <button type="button" class="range-btn is-active" data-mosaic-range="week" aria-pressed="true">周</button>
+                <button type="button" class="range-btn" data-mosaic-range="month" aria-pressed="false">月</button>
                 <button type="button" class="range-btn" data-mosaic-range="year" aria-pressed="false">年</button>
-              </div>
-              <div class="mosaic-nav" role="group" aria-label="翻页">
-                <button type="button" class="mosaic-nav-btn" id="mosaic-prev" aria-label="上一周期">‹</button>
-                <span class="mosaic-period" id="mosaic-period" aria-live="polite"></span>
-                <button type="button" class="mosaic-nav-btn" id="mosaic-next" aria-label="下一周期">›</button>
               </div>
               <button type="button" class="btn ghost mosaic-export-btn" id="mosaic-export">导出 PNG</button>
             </div>
           </div>
           <div class="mosaic-canvas" id="mosaic-canvas"></div>
           <div class="mosaic-foot">
-            <div class="mosaic-legend" id="mosaic-legend"></div>
+            <div class="mosaic-legend" id="mosaic-legend" aria-label="色温与成就图例"></div>
             <div class="mosaic-summary" id="mosaic-summary"></div>
           </div>
         </section>
@@ -282,7 +271,18 @@
           </div>
           <div class="hall-preview" id="hall-preview"></div>
         </div>
-        <div class="stat-cards" id="stat-cards"></div>
+        <section class="stats-data-section" aria-labelledby="stats-data-title">
+          <div class="stats-section-head">
+            <h2 id="stats-data-title">数据统计</h2>
+            <div class="stats-range" role="group" aria-label="统计时间范围">
+              <button type="button" class="range-btn" data-stats-days="7">近 7 天</button>
+              <button type="button" class="range-btn is-active" data-stats-days="30" aria-pressed="true">近 30 天</button>
+              <button type="button" class="range-btn" data-stats-days="90">近 90 天</button>
+              <button type="button" class="range-btn" data-stats-days="0">全部</button>
+            </div>
+          </div>
+          <div class="stat-cards" id="stat-cards"></div>
+        </section>
         <div class="stat-panels stat-panels-extra">
           <div class="stat-panel">
             <div class="panel-head">

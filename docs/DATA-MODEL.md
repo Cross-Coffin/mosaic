@@ -1,4 +1,4 @@
-# Mosaic 数据模型与 API（schemaVersion 3）
+# Mosaic 数据模型与 API（schemaVersion 4）
 
 > 所有数据在本机 `data/`（打包后是 exe 旁 `data/`）。当前格式版本 **3**（v1.4.0 起；v2 自 v1.2.0 起），版本号在 `data/meta.json`。迁移与备份细节见 [DATA-SAFETY.md](DATA-SAFETY.md)。
 
@@ -56,33 +56,33 @@
 | `reminderLastFiredAt` / `reminderCount` / `reminderSnoozeMin` | number | 上次触发 / 次数 / 贪睡偏好 |
 | `reminderTracks` | `{start:{enabled,minutes,status,nextAt,lastFiredAt,count}, due:{...}} \| null` | 跨天事件双轨（开始前 / 截止前），单日为 `null` |
 | `achievementKind` | `'milestone' \| 'goal'`，可选 | 仅成就记录（v3 新增，只读派生数据），见下节 |
-| `achievementRefId` | string，可选 | 成就记录的来源：里程碑 `id` 或目标 `id`（v3 新增） |
+| `achievementRef` | string，可选 | 成就记录的来源键：里程碑 `ms:<goalId>:<milestoneId>` 或目标 `goal:<goalId>`（v4 新增，替代 v3 的 `achievementRefId`） |
 
-## 成就记录 achievement（v3 新增）
+## 成就记录 achievement（v3 新增，v4 调整）
 
 里程碑达成与目标达成不新建集合、不新建文件，而是由 [`server/achievements.js`](../server/achievements.js) 对账生成、存在 `events` 数组里的**只读事件**。
 
 | 字段 | 值 |
 |---|---|
 | `id` | 生成时 `crypto.randomUUID()`，之后固定不变 |
-| `title` | `里程碑达成 · <里程碑标题>` / `目标达成 · <目标标题>`（来源改名后对账同步） |
-| `start` / `end` | 成就当天的本地日 `YYYY-MM-DDT00:00` → `T23:59`；ISO 时间先转本地日期取日，不截字符串前 10 位 |
-| `allDay` / `completed` | `true` / `true` |
+| `title` | `完成里程碑 · <里程碑标题>` / `达成目标 · <目标标题>`（来源改名后对账同步） |
+| `start` / `end` | 本地 `'YYYY-MM-DDTHH:mm'` 时段：`[t−1h, t)`，`t` 为 `completedAt`；跨午夜时 `start` 落在前一天 |
+| `allDay` / `completed` | `false` / `true` |
 | `type` | `'other'`（金色由成就字段决定，不靠 type） |
 | `important` / `urgent` | `false` / `false` |
 | `location` / `description` | 空字符串 |
-| `deferredDates` / `reminderTracks` | `[]` / `null` |
+| `deferredDates` | `[]` |
 | `achievementKind` | `'milestone'`（里程碑）或 `'goal'`（目标） |
-| `achievementRefId` | 来源里程碑 `id` 或目标 `id` |
+| `achievementRef` | `'ms:<goalId>:<milestoneId>'`（里程碑）或 `'goal:<goalId>'`（目标） |
 | `completedAt` | 来源的 `doneAt` / `achievedAt`；缺失时依次回退 `updatedAt → createdAt → 当前时间`；更新时若来源仍无时间则沿用已有记录的 `completedAt`，不漂移 |
-| 提醒字段 | `reminderEnabled:false`、`reminderStatus:'off'`、`reminderNextAt:null`，其余取默认值 |
+| 提醒字段 | **一律不写**；若记录上残留 `reminderEnabled` / `reminderMinutes` / `reminderTracks` 等 `reminder*` 字段，对账时全部清除 |
 | `createdAt` / `updatedAt` | 生成时刻 / 最近一次字段真正变化的时刻 |
 
-- **期望集合**：每个 `milestones[].done === true` 的里程碑 → 一条里程碑成就；每个 `goal.done === true` 的目标（含已归档）→ 一条目标成就。键为 `achievementKind + achievementRefId`，一个来源至多一条；重复、非法、来源已不存在的派生记录在对账时被剔除，同一来源重复出现时保留数组里最靠前的一条。
-- **对账（reconcile）**：期望有实际没有 → 新建；两边都有 → 更新标题、日期、`completedAt`（保留原 `id`、`createdAt`）；实际有但已不在期望里 → 删除。取消里程碑勾选 / 删除里程碑 / 删除目标进回收站 → 对应成就消失；重新勾选 / 从回收站恢复目标 → 按新的 `doneAt` / `achievedAt` 重新生成；归档目标成就保留。
+- **期望集合**：每个 `milestones[].done === true` 的里程碑 → 一条里程碑成就；每个 `goal.done === true` 的目标（含已归档）→ 一条目标成就。键为 `achievementRef`，一个来源至多一条；重复、非法、来源已不存在的派生记录在对账时被剔除，同一来源重复出现时保留数组里最靠前的一条。旧数据只有 `achievementRefId`（目标 `gid` 或里程碑裸 `mid`）时按 `goal:<gid>` / `ms:<gid>:<mid>` 归一化识别，并清除旧字段。
+- **对账（reconcile）**：期望有实际没有 → 新建；两边都有 → 更新标题、`start/end`（`[completedAt−1h, completedAt)`）与 `completedAt`（保留原 `id`、`createdAt`）；实际有但已不在期望里 → 删除。取消里程碑勾选 / 删除里程碑 / 删除目标进回收站 → 对应成就消失；重新勾选 / 从回收站恢复目标 → 按新的 `doneAt` / `achievedAt` 重新生成（再次勾选里程碑会刷新 `doneAt`，色块随之搬到新时刻，不保留历史）；归档目标成就保留。
 - **时机**：`server/store.js` 的 `MIGRATIONS[3]`（纯函数，首次升 v3 时）、`routes/goals.js` 的每个写操作（新建/改名/达成/归档/删除目标，里程碑增删改）、`routes/trash.js` 恢复目标后、`routes/backup.js` 导入成功后。`syncAchievements()` 只在校验出变化时 `persist('events')`。
 - **只读**：`routes/events.js` 的 `PUT`、`DELETE`、`PATCH /complete`、`POST /reminder`、`POST /defer` 遇到成就记录返回 400 `成就记录由目标自动生成，不能直接修改`；`POST /trash/:id/restore` 恢复成就记录同样 400；成就记录从不进回收站。
-- **出现范围**：只在「日历」（金色只读条）与「统计页拼图」出现。`GET /events` 原样返回全部事件（含成就，供前端渲染）；今日列表与象限计数、搜索（`routes/search.js`）、数据统计（`server/stats.js`）、提醒的今日进度（`reminders.js` 的 `todayQuest`）一律排除。提醒关闭且 `completed:true`，不响铃、不参与冲突检测（`findConflicts` 忽略已完成事件）。
+- **出现范围**：只在「日历」（金色只读条）与「统计页 MOSAIC 拼图」出现。`GET /events` 原样返回全部事件（含成就，供前端渲染）；今日列表与四象限、搜索（`routes/search.js` 显式跳过 `achievementKind`）、数据统计（`server/stats.js` 过滤 `!ev.achievementKind`，成就计数只出现在 MOSAIC 计数行）、提醒与今日进度（`reminders.js` 在 `collectReminders` 与 `todayQuest` 双重跳过 `achievementKind`）一律排除。本身已完成（`completed:true`），不参与 `findConflicts` 冲突检测，回收站与备份保留成就记录。
 
 ## 目标 goal
 
@@ -127,10 +127,11 @@
 
 ## 迁移
 
-- `SCHEMA_VERSION = 3`。`MIGRATIONS[1]`：补 `completed` / `deferredDates` / `reminderTracks` / `milestones` / `done` / `archived` / `settings.hallFeatured`。`MIGRATIONS[2]`：补 `trash: []` 与 `settings.ui`（用 `DEFAULT_UI` 补齐）。
+- `SCHEMA_VERSION = 4`。`MIGRATIONS[1]`：补 `completed` / `deferredDates` / `reminderTracks` / `milestones` / `done` / `archived` / `settings.hallFeatured`。`MIGRATIONS[2]`：补 `trash: []` 与 `settings.ui`（用 `DEFAULT_UI` 补齐）。
 - `MIGRATIONS[3]`（v3，v1.4.0 新增）：已 `completed` 但缺 `completedAt` 的普通事件按 `updatedAt → createdAt → 当前时间` 补上，已有的不覆盖；再调用纯函数 `reconcileAchievements(data.events, data.goals)` 从已达成目标 / 已完成里程碑重建全部成就记录（重复、非法派生记录被清理）。幂等，重复执行结果不变。
+- `MIGRATIONS[4]`（v4，MOSAIC 重构新增）：再补一次普通事件缺失的 `completedAt`，随后调用幂等 `reconcileAchievements(data.events, data.goals, { now })` 把全部既有成就重建为 v4 结构（`achievementRef`、`[completedAt−1h, completedAt)` 本地时段、新标题前缀、清除 `achievementRefId` 与全部 `reminder*` 字段）。
 - 启动时 `runStartupMigrations()` 读 `meta.json`，`current < SCHEMA_VERSION` 时逐级执行并写盘；`meta` 版本高于程序版本时跳过迁移并告警（不破坏数据）。
-- 导入备份时同样走 `migrateData`，任何声明的版本都依次补齐 v1、v2 字段再执行 v3 迁移；导入成功后路由再 `syncAchievements()` 一次，修复不一致的成就记录。
+- 导入备份时同样走 `migrateData`，任何声明的版本都依次执行到 v4 迁移；导入成功后路由再 `syncAchievements()` 一次，修复不一致的成就记录。
 - 改结构必须：`SCHEMA_VERSION + 1` → 写幂等 `MIGRATIONS[n]` → 同步 `backup.js` 的校验与 `snapshotBeforeImport` → 加测试。
 
 ## API 一览

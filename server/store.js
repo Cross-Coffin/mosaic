@@ -19,7 +19,7 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
 const BACKUP_KEEP_DAYS = 14;
 const PRE_IMPORT_KEEP = 10;
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 const TRASH_RETENTION_DAYS = 30;
 
 const FILES = {
@@ -250,7 +250,7 @@ const MIGRATIONS = {
     for (const ev of data.events) {
       if (typeof ev.completed !== 'boolean') ev.completed = !!ev.completed;
       if (!Array.isArray(ev.deferredDates)) ev.deferredDates = [];
-      if (!Object.prototype.hasOwnProperty.call(ev, 'reminderTracks')) ev.reminderTracks = null;
+      if (!ev.achievementKind && !Object.prototype.hasOwnProperty.call(ev, 'reminderTracks')) ev.reminderTracks = null;
     }
     for (const g of data.goals) {
       if (!Array.isArray(g.milestones)) g.milestones = [];
@@ -270,6 +270,19 @@ const MIGRATIONS = {
   },
   // v3：普通已完成事件补 completedAt；按目标状态重建只读的成就事件（幂等，重复执行不产生重复）
   3(data) {
+    const ts = new Date().toISOString();
+    const { pickTime, reconcileAchievements } = require('./achievements');
+    for (const ev of data.events) {
+      if (!ev || ev.achievementKind || !ev.completed || ev.completedAt) continue;
+      const t = pickTime(ev.updatedAt, ev.createdAt, ts);
+      if (t) ev.completedAt = t;
+    }
+    reconcileAchievements(data.events, data.goals, { now: ts });
+    return data;
+  },
+  // v4：成就事件改为 achievementRef（ms:<gid>:<mid> / goal:<gid>）、1h 时段 [t−1h, t) 与标题「完成里程碑 / 达成目标」，
+  // 清掉旧 achievementRefId 与提醒字段（reconcileAchievements 幂等）
+  4(data) {
     const ts = new Date().toISOString();
     const { pickTime, reconcileAchievements } = require('./achievements');
     for (const ev of data.events) {

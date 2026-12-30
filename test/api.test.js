@@ -36,8 +36,11 @@ test.after(async () => {
 });
 
 test('基线：事件 / 目标 / 情绪 / 设置 CRUD 正常，数据落到临时目录', async () => {
+  // 用明天的日期，避免硬编码时间随真实时钟流逝变成过去时间导致 reminderStatus 为 expired
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const day = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
   const created = await api('POST', '/events', {
-    title: '周会', start: '2026-12-30T09:00', end: '2026-12-30T10:00',
+    title: '周会', start: `${day}T09:00`, end: `${day}T10:00`,
     important: true, urgent: false, reminderEnabled: true, reminderMinutes: 10,
   });
   assert.equal(created.status, 201);
@@ -72,7 +75,7 @@ test('导出：GET /api/backup 返回完整备份包，含 format / schemaVersio
   const res = await api('GET', '/backup');
   assert.equal(res.status, 200);
   assert.equal(res.data.format, 'mosaic-backup');
-  assert.equal(res.data.schemaVersion, 3);
+  assert.equal(res.data.schemaVersion, 4);
   assert.equal(typeof res.data.exportedAt, 'string');
   assert.ok(!Number.isNaN(Date.parse(res.data.exportedAt)));
   assert.deepEqual(res.data.warnings, []);
@@ -147,7 +150,7 @@ test('导入恢复：校验失败不改数据；合法备份整库替换并保�
     },
   });
   assert.equal(r.status, 200);
-  assert.equal(r.data.schemaVersion, 3);
+  assert.equal(r.data.schemaVersion, 4);
   const evs = (await api('GET', '/events')).data;
   assert.equal(evs.length, 1);
   assert.equal(evs[0].completed, false);
@@ -182,7 +185,7 @@ test('GET /api/health：返回服务身份 / 版本 / 实例 token；响应带�
   const data = await res.json();
   assert.equal(data.appId, 'mosaic');
   assert.equal(data.service, 'mosaic-local-api');
-  assert.equal(data.schemaVersion, 3);
+  assert.equal(data.schemaVersion, 4);
   assert.equal(typeof data.version, 'string');
   assert.ok(data.version.length > 0);
   assert.equal(typeof data.instanceId, 'string');
@@ -222,6 +225,18 @@ test('静态资源：带 CSP 等安全头；HEAD 无响应体但有 Content-Leng
   assert.equal(head.body, '');
   assert.ok(Number(head.headers['content-length']) > 0);
   assert.equal(head.headers['x-content-type-options'], 'nosniff');
+});
+
+test('样式隔离：主样式不引入悬浮窗专用样式，alarm.html 单独引入', async () => {
+  const css = await (await fetch(base + '/style.css')).text();
+  assert.equal(css.includes('alarm-popup.css'), false);
+
+  const alarmHtml = await (await fetch(base + '/alarm.html')).text();
+  assert.match(alarmHtml, /<link rel="stylesheet" href="\/css\/alarm-popup\.css">/);
+
+  const popupCss = await fetch(base + '/css/alarm-popup.css');
+  assert.equal(popupCss.status, 200);
+  assert.match(await popupCss.text(), /overflow:\s*hidden/);
 });
 
 test('畸形 URL 编码 / NUL 路径返回 400 且服务不崩溃', async () => {

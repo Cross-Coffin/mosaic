@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { makeTempDataDir, freshStore, rmDir } = require('./helpers');
 
-test('首次启动：创建数据文件与 meta.json（schemaVersion=3），缺省设置补齐', () => {
+test('首次启动：创建数据文件与 meta.json（当前 SCHEMA_VERSION），缺省设置补齐', () => {
   const dir = makeTempDataDir();
   try {
     const s = freshStore(dir);
@@ -16,9 +16,9 @@ test('首次启动：创建数据文件与 meta.json（schemaVersion=3），缺�
     assert.equal(s.store.settings.weekStart, 1);
     assert.deepEqual(s.store.trash, []);
     assert.equal(s.store.settings.ui.sidebarWidth, null);
-    assert.equal(s.readSchemaVersion(), 3);
+    assert.equal(s.readSchemaVersion(), s.SCHEMA_VERSION);
     const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'));
-    assert.equal(meta.schemaVersion, 3);
+    assert.equal(meta.schemaVersion, s.SCHEMA_VERSION);
     assert.ok(fs.existsSync(path.join(dir, 'events.json')));
     assert.equal(s.getDataHealth().locked.length, 0);
   } finally {
@@ -107,7 +107,7 @@ test('旧数据（无 meta.json）启动时迁移到当前版本，原文件保�
     fs.writeFileSync(path.join(dir, 'goals.json'), JSON.stringify([{ id: 'g1', title: '旧目标' }]));
     fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ userName: '阿玛', weekStart: 0, hallFeatured: 'oops' }));
     const s = freshStore(dir);
-    assert.equal(s.readSchemaVersion(), 3);
+    assert.equal(s.readSchemaVersion(), s.SCHEMA_VERSION);
     assert.deepEqual(s.store.trash, []);
     assert.equal(s.store.events[0].completed, false);
     assert.deepEqual(s.store.events[0].deferredDates, []);
@@ -125,7 +125,7 @@ test('旧数据（无 meta.json）启动时迁移到当前版本，原文件保�
     assert.equal(disk[0].completed, false);
     // 再次启动不会重复迁移
     const s2 = freshStore(dir);
-    assert.equal(s2.readSchemaVersion(), 3);
+    assert.equal(s2.readSchemaVersion(), s.SCHEMA_VERSION);
     assert.equal(s2.store.events[0].title, '旧事件');
   } finally {
     rmDir(dir);
