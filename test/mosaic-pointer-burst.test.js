@@ -19,10 +19,15 @@ test('彩砖特效支持任意鼠标落点，键盘触发仍回退按钮中心',
   assert.match(body, /active\.length >= 6/);
 });
 
-test('MOSAIC 内任意点击按落点触发，入口按钮按实际鼠标位置触发', () => {
+test('仅右上角 MOSAIC 入口按钮播彩砖特效，MOSAIC 版面内与字标均不播', () => {
   const init = src.slice(src.indexOf('export function initMosaicEntry('));
   assert.match(init, /const enter = \(trigger, e\) => \{\s*playMosaicBurst\(trigger, e\)/);
+  assert.match(init, /\$\$\('\.view-head \.view-swatches-btn'\)\.forEach/);
   assert.match(init, /enter\(el, e\)/);
-  assert.match(init, /view\.addEventListener\('click', \(e\) => \{[\s\S]*?playMosaicBurst\(null, e\)/);
-  assert.match(init, /e\.target\.closest\('#mosaic-back'\)/);
+  const brand = init.slice(init.indexOf("const brand = $('.brand')"), init.indexOf("const back = $('#mosaic-back')"));
+  assert.match(brand, /navigate\('mosaic'\)/);
+  assert.doesNotMatch(brand, /playMosaicBurst/);
+  const setup = src.slice(src.indexOf('function initMosaic()'));
+  assert.doesNotMatch(setup, /playMosaicBurst/);
+  assert.doesNotMatch(setup, /#view-mosaic/);
 });
