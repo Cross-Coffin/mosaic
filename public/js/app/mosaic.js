@@ -386,7 +386,7 @@ export function playMosaicBurst(trigger, point) {
   setTimeout(() => layer.remove(), 980);
 }
 
-// 入口绑定：任何视图右上角的五色砖 + 左上角 MOSAIC 字标；不新增导航项、不改 hash
+// 入口绑定：右上角五色砖（彩砖特效）+ 左上角 MOSAIC 字标（无特效）；不新增导航项、不改 hash
 export function initMosaicEntry(navigate) {
   if (mosaicEntryBound) return;
   mosaicEntryBound = true;
@@ -397,11 +397,18 @@ export function initMosaicEntry(navigate) {
     state.mosaicReturnView = state.currentView || 'stats';
     navigate('mosaic');
   };
-  $$('.view-head .view-swatches, .brand').forEach((el) => {
+  $$('.view-head .view-swatches-btn').forEach((el) => {
     el.addEventListener('click', (e) => {
       e.preventDefault();
       enter(el, e);
     });
+  });
+  const brand = $('.brand');
+  if (brand) brand.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (state.currentView === 'mosaic') { replayMosaicTiles(); return; }
+    state.mosaicReturnView = state.currentView || 'stats';
+    navigate('mosaic');
   });
   const back = $('#mosaic-back');
   if (back) back.addEventListener('click', () => navigate(state.mosaicReturnView || 'stats'));
@@ -424,12 +431,6 @@ function initMosaic() {
   const exp = $('#mosaic-export');
   if (exp) exp.addEventListener('click', exportMosaicPng);
   bindTooltip(canvas);
-  // 在 MOSAIC 内任意处点击，就从鼠标落点迸出彩砖；返回按钮不触发
-  const view = $('#view-mosaic');
-  if (view) view.addEventListener('click', (e) => {
-    if (e.target.closest && e.target.closest('#mosaic-back')) return;
-    playMosaicBurst(null, e);
-  });
 
   if (typeof ResizeObserver === 'function') {
     const ro = new ResizeObserver(() => {
