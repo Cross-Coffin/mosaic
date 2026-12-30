@@ -1,9 +1,9 @@
 // Mosaic · MOSAIC 纯色块拼图（纯函数层：视角、归块、分层配色、几何与 SVG；不触碰 DOM）
 // 规则见 docs/ART-DIRECTION.md：仅 completed 事件，一事件一块，[completedAt−1h, completedAt) 分钟精确落位；
 // 普通完成 < 里程碑暖金 < 目标亮金三层叠放；普通块颜色取完成日最后一次情绪打卡的七色色温。
-// 视角拼接（色块矩阵内部零宫格缝、零月份缝，整体拼图面宽:高 ≈ 6:5）：
-// 周 = 7 行紧贴连续色块面；月 = 最近 28 天四周按 2×2 直接贴合成一整块 14 行色块面（外侧左右各标 14 天）；
-// 年 = 12 个月块直接无缝拼成 3×4 一整块（每月左右两半 1..mid / mid+1..dim 各贴满半幅高度），全程精确到事件、绝不按天合并。
+// 视角拼接（色块矩阵内部零宫格缝、零月份缝；不强制整体视图比例，让 1 小时事件块本身保持正方形）：
+// 正方形最小单位 u = 1 小时宽度 = 行高（rowH = hourW），一事件一块 [completedAt−1h, completedAt) 恰好是 u×u 方块；
+// 周 = 7 行紧贴连续色块带；月 = 最近 28 天四周按 2×2 零缝贴合（外侧左右各标天数）；年 = 12 个月块零缝拼成 3×4 马赛克面，全程精确到事件、绝不按天合并。
 
 export const TEMP_MOODS = [
   { key: 'calm', label: '平静', color: '#c3d1c0' },
@@ -266,28 +266,26 @@ function drawWeekStrip(shapes, blocks, stripDays, x, y, plotW, rowH, showGuides 
   return stripH;
 }
 
-const MOSAIC_ASPECT = 6 / 5; // 色块矩阵主体 宽:高 ≈ 6:5（偏方厚砖，不细长）
-
-// 周：最近 7 天 7 行零间隙紧贴成一块 6:5 色块面
+// 周：最近 7 天 7 行零间隙紧贴；行高 = 1 小时宽（hourW），每个 1h 事件块为正方形，整体视图宽扁由 24:7 网格自然决定
 function buildWeekBody(info, blocks, width, big) {
   const W = Math.max(320, Math.round(width));
   const narrow = W < 560;
   const gutter = big ? 104 : (narrow ? 48 : 80);
   const right = big ? 16 : 12;
-  const top = big ? 30 : 26;
+  const top = big ? 30 : 28;
   const bottom = big ? 14 : 10;
   const plotX = gutter;
   const plotW = W - gutter - right;
-  const plotH = plotW / MOSAIC_ASPECT;
-  const rowH = plotH / info.days.length;
+  const hourW = plotW / 24;
+  const rowH = hourW; // 正方形事件块边长
+  const plotH = info.days.length * rowH;
   const height = top + plotH + bottom;
 
   const shapes = [];
   const texts = [];
   drawWeekStrip(shapes, blocks, info.days, plotX, top, plotW, rowH, true);
 
-  const hourW = plotW / 24;
-  const hourMarks = W < 680 ? [0, 6, 12, 18, 24] : [0, 3, 6, 9, 12, 15, 18, 21, 24];
+  const hourMarks = W < 560 ? [0, 6, 12, 18, 24] : [0, 3, 6, 9, 12, 15, 18, 21, 24];
   for (const h of hourMarks) {
     texts.push(textShape({
       x: plotX + h * hourW, y: top - 9, text: `${h}:00`,
@@ -295,7 +293,9 @@ function buildWeekBody(info, blocks, width, big) {
       anchor: h === 0 ? 'start' : h === 24 ? 'end' : 'middle', role: 'axis',
     }));
   }
-  info.days.forEach((d, i) => {
+  const dayStep = rowH >= 12 ? 1 : 2;
+  for (let i = 0; i < info.days.length; i += dayStep) {
+    const d = info.days[i];
     const y = top + i * rowH + rowH / 2;
     texts.push(textShape({
       x: plotX - (big ? 10 : 8), y: y + (big ? 4 : 3.5),
@@ -303,13 +303,13 @@ function buildWeekBody(info, blocks, width, big) {
       size: big ? 12 : (narrow ? 10 : 11), fill: d.isToday ? PALETTE.axisStrong : PALETTE.axis,
       anchor: 'end', weight: d.isToday ? 600 : 400, role: 'day-label', ds: d.ds,
     }));
-  });
+  }
 
   return { width: W, height, shapes, texts };
 }
 
 // 月：最近 28 天拆成四周，左上第1周、右上第2周、左下第3周、右下第4周；
-// 四宫格之间零间隙（colGap = 0、rowGap = 0）拼成一整块 14 行 × 两列色块面，外轮廓宽:高 = 6:5。
+// 四宫格之间零间隙（colGap = 0、rowGap = 0）拼成一整块 14 行 × 两列正方形色块面（不锁外轮廓比例）。
 // 逐日标签全部放在外侧：左列 14 天标在左轴，右列 14 天标在右轴，矩阵内部与中间接缝处不写任何文字。
 function buildMonthBody(info, blocks, width, big) {
   const W = Math.max(320, Math.round(width));
@@ -321,8 +321,8 @@ function buildMonthBody(info, blocks, width, big) {
   const plotX = gutter;
   const plotW = W - gutter - rightPad;
   const halfW = plotW / 2;
-  const plotH = plotW / MOSAIC_ASPECT;
-  const rowH = plotH / 14;
+  const rowH = halfW / 24; // 正方形事件块边长
+  const plotH = 14 * rowH;
   const height = top + plotH + bottom;
 
   const shapes = [];
@@ -340,22 +340,25 @@ function buildMonthBody(info, blocks, width, big) {
   }
 
   const labelSize = big ? 10.5 : (narrow ? 9 : 9.5);
-  leftDays.forEach((d, i) => {
+  const labelStep = rowH >= 13 ? 1 : Math.ceil(13.5 / rowH);
+  for (let i = 0; i < leftDays.length; i += labelStep) {
+    const d = leftDays[i];
     texts.push(textShape({
       x: plotX - 6, y: top + i * rowH + rowH / 2 + labelSize * 0.34,
       text: `${d.month}/${d.day}`,
       size: labelSize, fill: d.isToday ? PALETTE.ink : PALETTE.axis,
       anchor: 'end', weight: d.isToday ? 600 : 400, role: 'day-label', ds: d.ds,
     }));
-  });
-  rightDays.forEach((d, i) => {
+  }
+  for (let i = 0; i < rightDays.length; i += labelStep) {
+    const d = rightDays[i];
     texts.push(textShape({
       x: plotX + plotW + 6, y: top + i * rowH + rowH / 2 + labelSize * 0.34,
       text: `${d.month}/${d.day}`,
       size: labelSize, fill: d.isToday ? PALETTE.ink : PALETTE.axis,
       anchor: 'start', weight: d.isToday ? 600 : 400, role: 'day-label', ds: d.ds,
     }));
-  });
+  }
   // 顶侧时刻刻度：左半 [0,6,12,18]、右半 [6,12,18,24]，避开正中接缝
   for (const h of [0, 6, 12, 18]) {
     texts.push(textShape({
@@ -372,8 +375,8 @@ function buildMonthBody(info, blocks, width, big) {
   return { width: W, height, shapes, texts };
 }
 
-// 年：12 个自然月块按 3 列 × 4 行零月份缝直接拼成一整块 6:5 马赛克巨面。
-// 每月内部左右两半（上半月 1..mid / 下半月 mid+1..dim）左右零间隙贴合、各自行高均分填满月高，月末 29–31 日不丢。
+// 年：12 个自然月块按 3 列 × 4 行零月份缝拼成一整块马赛克面，每格事件块同样保持正方形（rowH = hourW = u）。
+// 每月内部左右两半（上半月 1..mid / 下半月 mid+1..dim）左右零缝贴合，固定 16 行槽位铺满整格（不足月长的空槽用底色 filler 补齐、不放假日期），月末 29–31 日不丢。
 // 颗粒度仍是分钟精确的一事件一色块（不按天合并）；月名以极小白描边小字浮在每月左上角，不占任何缝隙。
 function buildYearBody(info, blocks, width, big) {
   const W = Math.max(320, Math.round(width));
@@ -381,13 +384,16 @@ function buildYearBody(info, blocks, width, big) {
   const todayDs = fmtLocalDate(info.end);
   const currentMonth = info.end.getMonth();
   const cols = 3, rows = 4;
-  const marginX = big ? 16 : 10;
-  const top = big ? 18 : 14;
+  const halfSlots = 16; // 31 天月份上半月 ceil(31/2)=16 行，所有月格统一槽位高
+  const marginX = big ? 16 : 8;
+  const top = big ? 18 : 12;
   const bottomPad = big ? 12 : 10;
   const plotW = W - marginX * 2;
-  const plotH = plotW / MOSAIC_ASPECT;
   const cellW = plotW / cols;
-  const cellH = plotH / rows;
+  const halfW = cellW / 2;
+  const rowH = halfW / 24; // 正方形单位 u
+  const cellH = halfSlots * rowH;
+  const plotH = rows * cellH;
   const height = top + plotH + bottomPad;
 
   const shapes = [];
@@ -398,19 +404,26 @@ function buildYearBody(info, blocks, width, big) {
     const tileY = top + r * cellH;
     const isCurrent = m === currentMonth;
     texts.push(textShape({
-      x: tileX + 6, y: tileY + (big ? 15 : 13.5), text: `${m + 1}月`,
-      size: big ? 11.5 : 10.5, fill: isCurrent ? PALETTE.ink : PALETTE.axisStrong,
+      x: tileX + 5, y: tileY + (big ? 14 : 12), text: `${m + 1}月`,
+      size: big ? 11.5 : 10, fill: isCurrent ? PALETTE.ink : PALETTE.axisStrong,
       anchor: 'start', weight: isCurrent ? 700 : 600, role: 'month-label', halo: true,
     }));
 
     const dim = daysInMonth(year, m + 1);
-    const mid = Math.floor(dim / 2);
+    const mid = Math.ceil(dim / 2);
     const monthStart = new Date(year, m, 1);
     const leftDays = dayRangeList(monthStart, mid, todayDs);
     const rightDays = dayRangeList(addDays(monthStart, mid), dim - mid, todayDs);
-    const halfW = cellW / 2;
-    drawWeekStrip(shapes, blocks, leftDays, tileX, tileY, halfW, cellH / leftDays.length, false);
-    drawWeekStrip(shapes, blocks, rightDays, tileX + halfW, tileY, halfW, cellH / rightDays.length, false);
+    for (const [colIdx, colDays] of [[0, leftDays], [1, rightDays]]) {
+      const cx = tileX + colIdx * halfW;
+      const usedH = drawWeekStrip(shapes, blocks, colDays, cx, tileY, halfW, rowH, false);
+      if (halfSlots * rowH - usedH > 1e-9) {
+        shapes.push(rectShape({
+          x: cx, y: tileY + usedH, w: halfW, h: halfSlots * rowH - usedH, rx: 0,
+          fill: PALETTE.lane, role: 'filler',
+        }));
+      }
+    }
   }
   return { width: W, height, shapes, texts };
 }
