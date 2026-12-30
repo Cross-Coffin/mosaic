@@ -1,5 +1,5 @@
 // Mosaic · 事件新建 / 编辑弹窗与时间冲突检测
-import { TYPE_LABEL, escapeHtml } from '../shared/util.js';
+import { escapeHtml } from '../shared/util.js';
 import { checkReminders } from './alarm-layer.js';
 import { refresh } from './bind.js';
 import { closeCalDayPop } from './calendar.js';
@@ -12,6 +12,9 @@ const EVENT_TYPE_KEY = 'mosaic.lastEventType';
 
 // 弹窗关闭后把焦点还给打开它的元素（弹窗内操作导致元素被重绘时回退到新建按钮）
 const modalReturnFocus = new Map();
+
+// 全天勾选已从界面移除：编辑旧的「全天」事件时沿用原值，新建事件一律按非全天保存
+let editingEventAllDay = false;
 
 function rememberModalFocus(id) {
   const active = document.activeElement;
@@ -30,12 +33,7 @@ function lastEventType() {
 function eventMoreSummary() {
   const items = [];
   if ($('#ev-location').value.trim()) items.push('地点');
-  const type = $('#ev-type').value;
-  if (type && type !== 'work') items.push(TYPE_LABEL[type] || '类型');
   if ($('#ev-description').value.trim()) items.push('描述');
-  if ($('#ev-important').checked) items.push('重要');
-  if ($('#ev-urgent').checked) items.push('紧急');
-  if ($('#ev-allday').checked) items.push('全天');
   return items;
 }
 
@@ -62,6 +60,7 @@ function openEventModal(dateStr, eventId) {
   const clicked = eventId ? state.events.find((e) => e.id === eventId) : null;
   const ev = clicked && clicked.seriesId ? (state.series.find((m) => m.id === clicked.seriesId) || clicked) : clicked;
   state.editingEventId = ev ? ev.id : null;
+  editingEventAllDay = !!(ev && ev.allDay);
 
   $('#event-modal-title').textContent = ev ? (ev.repeat ? '编辑重复日程' : '编辑事件') : '新建事件';
   $('#event-modal-kicker').textContent = ev ? 'EDIT EVENT' : 'NEW EVENT';
@@ -72,7 +71,6 @@ function openEventModal(dateStr, eventId) {
   syncMosaicSelect('ev-type');
   $('#ev-important').checked = ev ? ev.important : false;
   $('#ev-urgent').checked = ev ? ev.urgent : false;
-  $('#ev-allday').checked = ev ? ev.allDay : false;
   // 更多选项：新建默认收起；编辑已有事件且带可选内容时自动展开，避免漏看已存信息
   refreshEventMoreSummary();
   setEventMoreOpen(!!ev && eventMoreSummary().length > 0);
@@ -153,7 +151,7 @@ async function saveEvent() {
     description: $('#ev-description').value,
     start: $('#ev-start').value,
     end: $('#ev-end').value,
-    allDay: $('#ev-allday').checked,
+    allDay: editingEventAllDay,
     location: $('#ev-location').value,
     type: $('#ev-type').value,
     important: $('#ev-important').checked,

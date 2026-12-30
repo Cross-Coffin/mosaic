@@ -55,6 +55,11 @@ function initMosaicSelects() {
     select.setAttribute('aria-hidden', 'true');
     if (label) label.htmlFor = trigger.id;
 
+    // 带 data-no-option-swatch 的下拉（如「重复」）只给触发器留砖块，选项行不放色块
+    const optionSwatch = select.dataset.noOptionSwatch === 'true'
+      ? ''
+      : '<span class="select-swatch" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
+
     const options = Array.from(select.options).map((opt) => {
       const el = document.createElement('div');
       el.className = 'select-option';
@@ -62,7 +67,7 @@ function initMosaicSelects() {
       el.setAttribute('role', 'option');
       el.dataset.value = opt.value;
       el.style.setProperty('--opt', OPTION_COLOR[opt.value] || '#a8b0bf');
-      el.innerHTML = '<span class="select-swatch" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'
+      el.innerHTML = optionSwatch
         + '<span class="select-option-label"></span>'
         + '<span class="select-option-check" aria-hidden="true">✓</span>';
       el.querySelector('.select-option-label').textContent = opt.textContent;

@@ -363,12 +363,31 @@
             <input class="input" id="ev-end" type="datetime-local">
           </div>
         </div>
+        <!-- 类型与重要 / 紧急属于一级字段：新建时直接可见，不再藏在「更多选项」里 -->
+        <div class="row ev-meta-row">
+          <div>
+            <label for="ev-type">类型</label>
+            <select class="input" id="ev-type">
+              <option value="work">工作</option>
+              <option value="study">学习</option>
+              <option value="life">生活</option>
+              <option value="health">健康</option>
+              <option value="other">其他</option>
+            </select>
+          </div>
+          <div>
+            <div class="ev-flags" role="group" aria-label="重要与紧急">
+              <label class="check"><input type="checkbox" id="ev-important"> 重要</label>
+              <label class="check"><input type="checkbox" id="ev-urgent"> 紧急</label>
+            </div>
+          </div>
+        </div>
         <!-- 重复日程：与起止时间同款的两列字段（重复 / 截止日）；选「每周几」才出现星期砖片 -->
         <div class="ev-repeat" id="ev-repeat-box">
           <div class="row ev-repeat-row">
             <div>
               <label for="ev-repeat">重复</label>
-              <select class="input" id="ev-repeat">
+              <select class="input" id="ev-repeat" data-no-option-swatch="true">
                 <option value="">不重复</option>
                 <option value="daily">每天</option>
                 <option value="weekly">每周几</option>
@@ -529,29 +548,10 @@
           </span>
         </button>
         <div class="ev-more-panel" id="ev-more-panel" hidden>
-          <div class="row">
-            <div>
-              <label for="ev-location">地点</label>
-              <input class="input" id="ev-location" type="text" maxlength="120">
-            </div>
-            <div>
-              <label for="ev-type">类型</label>
-              <select class="input" id="ev-type">
-                <option value="work">工作</option>
-                <option value="study">学习</option>
-                <option value="life">生活</option>
-                <option value="health">健康</option>
-                <option value="other">其他</option>
-              </select>
-            </div>
-          </div>
+          <label for="ev-location">地点</label>
+          <input class="input" id="ev-location" type="text" maxlength="120">
           <label for="ev-description">描述</label>
           <textarea class="input" id="ev-description" rows="2" maxlength="2000"></textarea>
-          <div class="row checks">
-            <label class="check"><input type="checkbox" id="ev-important"> 重要</label>
-            <label class="check"><input type="checkbox" id="ev-urgent"> 紧急</label>
-            <label class="check"><input type="checkbox" id="ev-allday"> 全天</label>
-          </div>
         </div>
         <div class="conflict-warn" id="ev-conflicts" hidden></div>
       </div>
