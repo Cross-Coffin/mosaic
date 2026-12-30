@@ -65,7 +65,7 @@ public/ 原生单页（无框架、无构建）
 | `settings.js` | 设置浮层、导出/导入确认、`syncSettingsUI`、`applyPersistedUi()`（服务端 ui 偏好 → localStorage 缓存） |
 | `sidebar.js` | 侧栏拖宽；`applySidebarWidth` 同时 `saveUiPref({sidebarWidth})`；`applySavedSidebarWidth()` |
 | `stats.js` | `renderStats`、`updateStatsRangeUI`、`setStatsRange(days)`（GET /stats?days= 后重绘下方数据统计）；`renderStats` 末尾调用 `renderMosaic()`。统计范围按钮 `[data-stats-days]`（7/30/90/0）在 `.stats-data-section` 区头，不再放在页头 |
-| `puzzle.js` | MOSAIC **纯函数规则层**（不碰 DOM）：`TEMP_MOODS` / `MOOD_TO_TEMP`（12 心情 → 7 色温）、`MILESTONE_COLOR`/`GOAL_COLOR`、`LAYER`、`makeMosaicRange`（周 = 近 7 天、月 = 近 28 天、年 = 当年）、`collectMosaicBlocks` / `buildPuzzleModel({range, now, width, events, moods, goals, forExport})`（仅 `completed` 事件，按 `completedAt` 落 `[t−1h, t)`、跨午夜裁剪当日部分、普通 < 里程碑 < 目标三层升序叠放；年视图同日细条按完成时刻升序竖叠；产出 `counts` / `summaryText` / 9 项固定 `legend` / `blocks` / `shapes` / `texts` / `fileBase`）与 `puzzleSvgMarkup(model)` |
+| `puzzle.js` | MOSAIC **纯函数规则层**（不碰 DOM）：`TEMP_MOODS` / `MOOD_TO_TEMP`（12 心情 → 7 色温）、`MILESTONE_COLOR`/`GOAL_COLOR`、`LAYER`、`makeMosaicRange`（周 = 近 7 天、月 = 近 28 天、年 = 当年）、`collectMosaicBlocks` / `buildPuzzleModel({range, now, width, events, moods, goals, forExport})`（仅 `completed` 事件，按 `completedAt` 落 `[t−1h, t)`、跨午夜裁剪当日部分、满行高零间隙矩形，普通 < 里程碑 < 目标三层升序叠放；周 = 7 行单横条，月 = 四周 2×2 四宫格，年 = 12 个月视图（每月 1–7/8–14/15–21/22–月末四宫格）拼成 3×4 或窄屏 2×6，三视角一律一事件一块绝不按天合并；产出 `counts` / `summaryText` / 9 项固定 `legend` / `blocks` / `shapes` / `texts` / `fileBase`）与 `puzzleSvgMarkup(model)` |
 | `mosaic.js` | MOSAIC **薄视图层**：`initMosaic()`（一次性绑定周/月/年 `[data-mosaic-range]`、`#mosaic-export`、tooltip 与 ResizeObserver）、`renderMosaic()`、`setMosaicRange(range)`、`exportMosaicPng()`（`buildPuzzleModel({forExport:true})` + `puzzleSvgMarkup` 生成 SVG 转 3600px 宽 PNG）。无翻页、无锚点偏移，状态只有 `state.mosaicRange`（默认 `week`，不持久化） |
 | `search.js` | 全局搜索浮层（180ms 防抖、请求序号防竞态、Ctrl+K、Enter 打开首条、Esc 关闭） |
 | `trash.js` | 回收站浮层：渲染、恢复、彻底删除、二次点击清空 |
@@ -90,7 +90,7 @@ public/ 原生单页（无框架、无构建）
 ## 验证
 
 ```powershell
-npm test                 # node --test "test/*.test.js"（当前 62 条：API / 备份 / 数据层 / 日期 / 提醒状态机 / v1.2 功能 / v1.3 安全加固 / 成就与迁移 / MOSAIC 拼图规则）
+npm test                 # node --test "test/*.test.js"（当前 67 条：API / 备份 / 数据层 / 日期 / 提醒状态机 / v1.2 功能 / v1.3 安全加固 / 成就与迁移 / MOSAIC 拼图规则与画布边界）
 npm run check            # 测试 + 密钥扫描
 node server.js           # 纯后端调试，浏览器打开 http://127.0.0.1:8730
 ```
