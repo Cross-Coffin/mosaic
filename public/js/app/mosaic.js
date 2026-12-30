@@ -319,16 +319,31 @@ function replayMosaicTiles() {
   view.classList.add('mosaic-enter');
 }
 
-// 入口彩蛋：点击右上角五色砖 / 左上角字标时，从点击处迸出一小把与界面同色的方砖，再落进 MOSAIC
-export function playMosaicBurst(trigger) {
+// 彩蛋：从鼠标点击处（或键盘触发时的按钮中心）迸出一小把与界面同色的方砖，再落进 MOSAIC
+function burstPoint(point) {
+  if (!point) return null;
+  const x = Number.isFinite(point.x) ? point.x : point.clientX;
+  const y = Number.isFinite(point.y) ? point.y : point.clientY;
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  if (x === 0 && y === 0 && !point.detail) return null; // 键盘触发的 click 坐标为 (0, 0)
+  return { x, y };
+}
+
+export function playMosaicBurst(trigger, point) {
   if (typeof document === 'undefined' || !document.body) return;
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const rect = trigger && trigger.getBoundingClientRect ? trigger.getBoundingClientRect() : { left: window.innerWidth - 64, top: 28, width: 44, height: 30 };
+  // 限制同时存在的特效层，连点不堆积 DOM
+  const active = document.querySelectorAll('.mosaic-burst');
+  if (active.length >= 6) active[0].remove();
+  const at = burstPoint(point);
+  const rect = !at && trigger && trigger.getBoundingClientRect
+    ? trigger.getBoundingClientRect()
+    : { left: window.innerWidth - 64, top: 28, width: 44, height: 30 };
   const layer = document.createElement('div');
   layer.className = 'mosaic-burst';
   layer.setAttribute('aria-hidden', 'true');
-  const cx = rect.left + rect.width / 2;
-  const cy = rect.top + rect.height / 2;
+  const cx = at ? at.x : rect.left + rect.width / 2;
+  const cy = at ? at.y : rect.top + rect.height / 2;
   const count = 28;
   for (let i = 0; i < count; i++) {
     const tile = document.createElement('i');
@@ -376,14 +391,17 @@ export function initMosaicEntry(navigate) {
   if (mosaicEntryBound) return;
   mosaicEntryBound = true;
   navigateFn = navigate;
-  const enter = (trigger) => {
-    playMosaicBurst(trigger);
+  const enter = (trigger, e) => {
+    playMosaicBurst(trigger, e);
     if (state.currentView === 'mosaic') { replayMosaicTiles(); return; }
     state.mosaicReturnView = state.currentView || 'stats';
     navigate('mosaic');
   };
   $$('.view-head .view-swatches, .brand').forEach((el) => {
-    el.addEventListener('click', (e) => { e.preventDefault(); enter(el); });
+    el.addEventListener('click', (e) => {
+      e.preventDefault();
+      enter(el, e);
+    });
   });
   const back = $('#mosaic-back');
   if (back) back.addEventListener('click', () => navigate(state.mosaicReturnView || 'stats'));
@@ -406,6 +424,12 @@ function initMosaic() {
   const exp = $('#mosaic-export');
   if (exp) exp.addEventListener('click', exportMosaicPng);
   bindTooltip(canvas);
+  // 在 MOSAIC 内任意处点击，就从鼠标落点迸出彩砖；返回按钮不触发
+  const view = $('#view-mosaic');
+  if (view) view.addEventListener('click', (e) => {
+    if (e.target.closest && e.target.closest('#mosaic-back')) return;
+    playMosaicBurst(null, e);
+  });
 
   if (typeof ResizeObserver === 'function') {
     const ro = new ResizeObserver(() => {
