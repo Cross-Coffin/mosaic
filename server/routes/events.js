@@ -5,7 +5,7 @@ const { store, persist, uid, now } = require('../store');
 const { todayStr, validateEventBody, isMultiDaySpan, eventStartDay, eventEndDay } = require('../dates');
 const {
   REMINDER_LEAD_DEFAULT_MIN, SNOOZE_MAX_MIN,
-  clampReminderLead, buildReminderTracks, initialReminderFields,
+  clampReminderLead, buildReminderTracks, initialReminderFields, initialTrackFields,
 } = require('../reminders');
 const { sendJson, readBody } = require('../http');
 const { moveToTrash } = require('./trash');
@@ -204,22 +204,40 @@ module.exports = async function handleEvents({ method, id, sub, subId, url, req,
     if (idx < 0) return sendJson(res, 404, { error: '事件不存在' });
     if (isAchievement(store.events[idx])) return sendJson(res, 400, { error: ACHIEVEMENT_ERROR });
     const b = await readBody(req).catch(() => ({}));
-    store.events[idx].completed = !!b.completed;
-    if (store.events[idx].completed) store.events[idx].completedAt = now();
-    else delete store.events[idx].completedAt;
-    if (store.events[idx].completed && (store.events[idx].reminderStatus === 'scheduled' || store.events[idx].reminderStatus === 'ringing')) {
-      store.events[idx].reminderStatus = 'stopped';
-      store.events[idx].reminderNextAt = null;
-    }
-    if (store.events[idx].completed && store.events[idx].reminderTracks) {
-      for (const k of ['start', 'due']) {
-        const t = store.events[idx].reminderTracks[k];
-        if (t && (t.status === 'scheduled' || t.status === 'ringing')) { t.status = 'stopped'; t.nextAt = null; }
+    const ev = store.events[idx];
+    ev.completed = !!b.completed;
+    if (ev.completed) ev.completedAt = now();
+    else delete ev.completedAt;
+    if (ev.completed) {
+      // 完成即停：单日轨与跨天双轨里待响 / 正在响的提醒都停止
+      if (ev.reminderStatus === 'scheduled' || ev.reminderStatus === 'ringing') {
+        ev.reminderStatus = 'stopped';
+        ev.reminderNextAt = null;
+      }
+      if (ev.reminderTracks) {
+        for (const k of ['start', 'due']) {
+          const t = ev.reminderTracks[k];
+          if (t && (t.status === 'scheduled' || t.status === 'ringing')) { t.status = 'stopped'; t.nextAt = null; }
+        }
+      }
+    } else {
+      // 取消完成：把「因完成而停止」的提醒按当前时间重新排程（时刻已过的会自然变成 expired）；
+      // 已错过 / 已过期 / 用户手动停止（enabled=false）的提醒不复活
+      if (ev.reminderTracks) {
+        for (const k of ['start', 'due']) {
+          const t = ev.reminderTracks[k];
+          if (t && t.enabled && t.status === 'stopped') {
+            const baseTime = k === 'start' ? ev.start : ev.end;
+            Object.assign(t, initialTrackFields(true, t.minutes, baseTime, false, t.snoozeMin));
+          }
+        }
+      } else if (ev.reminderEnabled && ev.reminderStatus === 'stopped') {
+        Object.assign(ev, initialReminderFields(true, ev.reminderMinutes, ev.start, false, ev.reminderSnoozeMin));
       }
     }
-    store.events[idx].updatedAt = now();
+    ev.updatedAt = now();
     persist('events');
-    return sendJson(res, 200, { event: store.events[idx] });
+    return sendJson(res, 200, { event: ev });
   }
 
   return false;

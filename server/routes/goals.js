@@ -5,26 +5,83 @@ const { store, persist, uid, now } = require('../store');
 const { sendJson, readBody } = require('../http');
 const { moveToTrash } = require('./trash');
 const { syncAchievements } = require('../achievements');
+const { LIMITS, isValidDateStr } = require('../dates');
+
+const GOAL_TYPES = ['long', 'short'];
+const GOAL_LIMITS = { title: LIMITS.eventTitle, description: LIMITS.eventDescription, milestoneTitle: LIMITS.eventTitle };
+
+// 校验并规整目标公共字段（只处理请求里出现的键）；返回 { error } 或 { patch }
+function normalizeGoalFields(b, prev, requireTitle) {
+  const patch = {};
+  if (b.title !== undefined) {
+    if (typeof b.title !== 'string' || !b.title.trim()) return { error: '目标标题不能为空' };
+    const title = b.title.trim();
+    if (title.length > GOAL_LIMITS.title) return { error: `目标标题不能超过 ${GOAL_LIMITS.title} 字` };
+    patch.title = title;
+  } else if (requireTitle) {
+    return { error: '目标标题不能为空' };
+  }
+  if (b.description !== undefined) {
+    if (b.description !== null && typeof b.description !== 'string') return { error: '目标描述格式不正确' };
+    const description = (b.description || '').trim();
+    if (description.length > GOAL_LIMITS.description) return { error: `目标描述不能超过 ${GOAL_LIMITS.description} 字` };
+    patch.description = description;
+  }
+  if (b.deadline !== undefined) {
+    if (b.deadline !== null && b.deadline !== '' && !isValidDateStr(b.deadline)) {
+      return { error: '截止日期格式不正确（应为 YYYY-MM-DD）' };
+    }
+    patch.deadline = b.deadline || '';
+  }
+  if (b.type !== undefined) {
+    if (b.type !== null && b.type !== '' && !GOAL_TYPES.includes(b.type)) return { error: '目标类型不合法' };
+    patch.type = b.type || (prev && prev.type) || 'long';
+  }
+  return { patch };
+}
+
+// 整表校验里程碑输入（数组项可为字符串或 { id?, title, due? }）
+function normalizeMilestonesInput(list) {
+  if (!Array.isArray(list)) return { error: '里程碑列表格式不正确' };
+  const items = [];
+  for (const raw of list) {
+    const obj = raw && typeof raw === 'object' ? raw : { title: raw };
+    if (typeof obj.title !== 'string' || !obj.title.trim()) return { error: '里程碑标题不能为空' };
+    const title = obj.title.trim();
+    if (title.length > GOAL_LIMITS.milestoneTitle) return { error: `里程碑标题不能超过 ${GOAL_LIMITS.milestoneTitle} 字` };
+    let due = '';
+    if (obj.due !== undefined && obj.due !== null && obj.due !== '') {
+      if (!isValidDateStr(obj.due)) return { error: '里程碑截止日期格式不正确（应为 YYYY-MM-DD）' };
+      due = obj.due;
+    }
+    items.push({ id: typeof obj.id === 'string' && obj.id ? obj.id : null, title, due });
+  }
+  return { items };
+}
 
 module.exports = async function handleGoals({ method, id, sub, subId, req, res }) {
   if (method === 'GET' && !id) return sendJson(res, 200, store.goals);
 
   if (method === 'POST' && !id) {
     const b = await readBody(req);
-    if (!b || typeof b.title !== 'string' || !b.title.trim()) {
-      return sendJson(res, 400, { error: '目标标题不能为空' });
+    if (!b || typeof b !== 'object' || Array.isArray(b)) return sendJson(res, 400, { error: '请求体格式不正确' });
+    const { patch, error } = normalizeGoalFields(b, null, true);
+    if (error) return sendJson(res, 400, { error });
+    let msItems = [];
+    if (b.milestones !== undefined) {
+      const ms = normalizeMilestonesInput(b.milestones);
+      if (ms.error) return sendJson(res, 400, { error: ms.error });
+      msItems = ms.items;
     }
     const g = {
       id: uid(),
-      title: b.title.trim(),
-      description: (b.description || '').trim(),
-      deadline: b.deadline || '',
-      type: b.type || 'long',
+      title: patch.title,
+      description: patch.description || '',
+      deadline: patch.deadline || '',
+      type: patch.type || 'long',
       done: false,
       archived: false,
-      milestones: (b.milestones || []).map((m) => ({
-        id: uid(), title: (m.title || '').trim(), done: false, due: m.due || '',
-      })),
+      milestones: msItems.map((it) => ({ id: uid(), title: it.title, done: false, due: it.due })),
       createdAt: now(),
     };
     store.goals.push(g);
@@ -37,14 +94,30 @@ module.exports = async function handleGoals({ method, id, sub, subId, req, res }
     const idx = store.goals.findIndex((g) => g.id === id);
     if (idx < 0) return sendJson(res, 404, { error: '目标不存在' });
     const b = await readBody(req);
+    if (!b || typeof b !== 'object' || Array.isArray(b)) return sendJson(res, 400, { error: '请求体格式不正确' });
     const prev = store.goals[idx];
-    store.goals[idx] = Object.assign({}, prev, {
-      title: (b.title || prev.title).trim(),
-      description: (b.description != null ? b.description : prev.description).trim(),
-      deadline: b.deadline != null ? b.deadline : prev.deadline,
-      type: b.type || prev.type,
-      updatedAt: now(),
-    });
+    const { patch, error } = normalizeGoalFields(b, prev, false);
+    if (error) return sendJson(res, 400, { error });
+    const next = Object.assign({}, prev, patch);
+    // 编辑弹窗一次提交完整里程碑表：在同一个请求里增 / 改 / 删，任一校验失败则整体不生效
+    if (b.milestones !== undefined) {
+      const ms = normalizeMilestonesInput(b.milestones);
+      if (ms.error) return sendJson(res, 400, { error: ms.error });
+      const prevById = new Map((prev.milestones || []).map((m) => [m.id, m]));
+      const seen = new Set();
+      next.milestones = ms.items.map((it) => {
+        const old = it.id ? prevById.get(it.id) : null;
+        if (old) {
+          if (seen.has(old.id)) return null;
+          seen.add(old.id);
+          return Object.assign({}, old, { title: it.title });
+        }
+        return { id: uid(), title: it.title, done: false, due: it.due };
+      });
+      if (next.milestones.includes(null)) return sendJson(res, 400, { error: '里程碑重复' });
+    }
+    next.updatedAt = now();
+    store.goals[idx] = next;
     persist('goals');
     syncAchievements();
     return sendJson(res, 200, store.goals[idx]);
@@ -108,7 +181,11 @@ module.exports = async function handleGoals({ method, id, sub, subId, req, res }
     const goal = store.goals[gi];
     if (method === 'POST' && !subId) {
       const b = await readBody(req);
-      if (!b || !(b.title || '').trim()) return sendJson(res, 400, { error: '里程碑标题不能为空' });
+      if (!b || typeof b.title !== 'string' || !b.title.trim()) return sendJson(res, 400, { error: '里程碑标题不能为空' });
+      if (b.title.trim().length > GOAL_LIMITS.milestoneTitle) return sendJson(res, 400, { error: `里程碑标题不能超过 ${GOAL_LIMITS.milestoneTitle} 字` });
+      if (b.due !== undefined && b.due !== null && b.due !== '' && !isValidDateStr(b.due)) {
+        return sendJson(res, 400, { error: '里程碑截止日期格式不正确（应为 YYYY-MM-DD）' });
+      }
       const m = { id: uid(), title: b.title.trim(), done: false, due: b.due || '' };
       goal.milestones.push(m);
       persist('goals');
@@ -119,6 +196,13 @@ module.exports = async function handleGoals({ method, id, sub, subId, req, res }
       const mi = goal.milestones.findIndex((m) => m.id === subId);
       if (mi < 0) return sendJson(res, 404, { error: '里程碑不存在' });
       const b = await readBody(req);
+      if (b.title !== undefined) {
+        if (typeof b.title !== 'string' || !b.title.trim()) return sendJson(res, 400, { error: '里程碑标题不能为空' });
+        if (b.title.trim().length > GOAL_LIMITS.milestoneTitle) return sendJson(res, 400, { error: `里程碑标题不能超过 ${GOAL_LIMITS.milestoneTitle} 字` });
+      }
+      if (b.due !== undefined && b.due !== null && b.due !== '' && !isValidDateStr(b.due)) {
+        return sendJson(res, 400, { error: '里程碑截止日期格式不正确（应为 YYYY-MM-DD）' });
+      }
       const prev = goal.milestones[mi];
       const nextDone = b.done != null ? !!b.done : prev.done;
       const next = Object.assign({}, prev, {

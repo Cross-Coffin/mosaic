@@ -1,6 +1,6 @@
 # Mosaic 数据模型与 API（schemaVersion 4）
 
-> 所有数据在本机 `data/`（打包后是 exe 旁 `data/`）。当前格式版本 **3**（v1.4.0 起；v2 自 v1.2.0 起），版本号在 `data/meta.json`。迁移与备份细节见 [DATA-SAFETY.md](DATA-SAFETY.md)。
+> 所有数据在本机 `data/`（打包后是 exe 旁 `data/`）。当前格式版本 **4**（v1.4.0 起；v2 自 v1.2.0 起），版本号在 `data/meta.json`。迁移与备份细节见 [DATA-SAFETY.md](DATA-SAFETY.md)。
 
 ## 文件
 
@@ -17,9 +17,9 @@
 
 | 字段 | 类型 | 缺省 | 说明 |
 |---|---|---|---|
-| `userName` | string | `'我'` | 称呼 |
+| `userName` | string | `'我'` | 旧字段：设置界面已不读取，仅为兼容旧备份/旧前端保留（`PUT /settings` 仍接受） |
 | `weekStart` | 0/1 | `1` | 0=周日，1=周一 |
-| `workStart` / `workEnd` | `'HH:mm'` | `'09:00'` / `'18:00'` | 工作时间 |
+| `workStart` / `workEnd` | `'HH:mm'` | `'09:00'` / `'18:00'` | 旧字段：界面未使用，仅为兼容保留 |
 | `hallFeatured` | string[] | `[]` | 统计页陈列馆自选展示的目标 id（最多 4，只允许已归档目标）；空数组=自动取最近 4 座 |
 | `ui` | object | `DEFAULT_UI` | 界面偏好（v2 新增），见下 |
 
@@ -29,7 +29,7 @@
 |---|---|---|---|
 | `alarmVolume` | 0–100 整数 或 `null` | `null` | 闹钟提醒音量（%）。`null` = 还没保存过，回退到旧版 localStorage / 默认 100 |
 | `achievementVolume` | 0–100 整数 或 `null` | `null` | 成就音效音量 |
-| `sidebarWidth` | 数字（前端夹取 216–360）或 `null` | `null` | 侧栏宽度 px |
+| `sidebarWidth` | 数字（服务端接受 180–600，前端夹取 216–360）或 `null` | `null` | 侧栏宽度 px |
 | `lastEventType` | string 或 `null` | `null` | 上次新建事件的类型 |
 
 - `PUT /api/settings` 对 `ui` 做**字段级合并 + 合法性清洗**（`sanitizeUi`）：只接受上述字段；音量超 0–100、宽度非数字、未知字段都被丢弃并保留原值；不传 `ui` 时原值保留。
@@ -82,7 +82,7 @@
 - **对账（reconcile）**：期望有实际没有 → 新建；两边都有 → 更新标题、`start/end`（`[completedAt−1h, completedAt)`）与 `completedAt`（保留原 `id`、`createdAt`）；实际有但已不在期望里 → 删除。取消里程碑勾选 / 删除里程碑 / 删除目标进回收站 → 对应成就消失；重新勾选 / 从回收站恢复目标 → 按新的 `doneAt` / `achievedAt` 重新生成（再次勾选里程碑会刷新 `doneAt`，色块随之搬到新时刻，不保留历史）；归档目标成就保留。
 - **时机**：`server/store.js` 的 `MIGRATIONS[3]`（纯函数，首次升 v3 时）、`routes/goals.js` 的每个写操作（新建/改名/达成/归档/删除目标，里程碑增删改）、`routes/trash.js` 恢复目标后、`routes/backup.js` 导入成功后。`syncAchievements()` 只在校验出变化时 `persist('events')`。
 - **只读**：`routes/events.js` 的 `PUT`、`DELETE`、`PATCH /complete`、`POST /reminder`、`POST /defer` 遇到成就记录返回 400 `成就记录由目标自动生成，不能直接修改`；`POST /trash/:id/restore` 恢复成就记录同样 400；成就记录从不进回收站。
-- **出现范围**：只在「日历」（金色只读条）与「统计页 MOSAIC 拼图」出现。`GET /events` 原样返回全部事件（含成就，供前端渲染）；今日列表与四象限、搜索（`routes/search.js` 显式跳过 `achievementKind`）、数据统计（`server/stats.js` 过滤 `!ev.achievementKind`，成就计数只出现在 MOSAIC 计数行）、提醒与今日进度（`reminders.js` 在 `collectReminders` 与 `todayQuest` 双重跳过 `achievementKind`）一律排除。本身已完成（`completed:true`），不参与 `findConflicts` 冲突检测，回收站与备份保留成就记录。
+- **出现范围**：只在「日历」（金色只读条）与 MOSAIC 时间砖带视图出现。`GET /events` 原样返回全部事件（含成就，供前端渲染）；今日列表与四象限、搜索（`routes/search.js` 显式跳过 `achievementKind`）、数据统计（`server/stats.js` 过滤 `!ev.achievementKind`，成就计数只出现在 MOSAIC 计数行）、提醒与今日进度（`reminders.js` 在 `collectReminders` 与 `todayQuest` 双重跳过 `achievementKind`）一律排除。本身已完成（`completed:true`），不参与 `findConflicts` 冲突检测，回收站与备份保留成就记录。
 
 ## 目标 goal
 
@@ -130,13 +130,13 @@
 - `SCHEMA_VERSION = 4`。`MIGRATIONS[1]`：补 `completed` / `deferredDates` / `reminderTracks` / `milestones` / `done` / `archived` / `settings.hallFeatured`。`MIGRATIONS[2]`：补 `trash: []` 与 `settings.ui`（用 `DEFAULT_UI` 补齐）。
 - `MIGRATIONS[3]`（v3，v1.4.0 新增）：已 `completed` 但缺 `completedAt` 的普通事件按 `updatedAt → createdAt → 当前时间` 补上，已有的不覆盖；再调用纯函数 `reconcileAchievements(data.events, data.goals)` 从已达成目标 / 已完成里程碑重建全部成就记录（重复、非法派生记录被清理）。幂等，重复执行结果不变。
 - `MIGRATIONS[4]`（v4，MOSAIC 重构新增）：再补一次普通事件缺失的 `completedAt`，随后调用幂等 `reconcileAchievements(data.events, data.goals, { now })` 把全部既有成就重建为 v4 结构（`achievementRef`、`[completedAt−1h, completedAt)` 本地时段、新标题前缀、清除 `achievementRefId` 与全部 `reminder*` 字段）。
-- 启动时 `runStartupMigrations()` 读 `meta.json`，`current < SCHEMA_VERSION` 时逐级执行并写盘；`meta` 版本高于程序版本时跳过迁移并告警（不破坏数据）。
+- 启动时 `runStartupMigrations()` 读 `meta.json`，`current < SCHEMA_VERSION` 时逐级执行并写盘；`meta` 版本高于程序版本时跳过迁移并进入只读保护（不写盘，非 GET/HEAD 的 `/api` 请求 503，`GET /health` 返回 `readOnly:true` 与原因）。
 - 导入备份时同样走 `migrateData`，任何声明的版本都依次执行到 v4 迁移；导入成功后路由再 `syncAchievements()` 一次，修复不一致的成就记录。
 - 改结构必须：`SCHEMA_VERSION + 1` → 写幂等 `MIGRATIONS[n]` → 同步 `backup.js` 的校验与 `snapshotBeforeImport` → 加测试。
 
 ## API 一览
 
-所有接口在 `/api` 下，JSON 进出。错误返回 `{ error: '中文说明' }`，状态码 400/404/409/500。
+所有接口在 `/api` 下，JSON 进出。错误返回 `{ error: '中文说明' }`，状态码 400/404/409/500；只读保护期间（数据 schema 高于程序支持版本）任何非 GET/HEAD 请求返回 503。
 
 | 方法与路径 | 说明 |
 |---|---|
@@ -154,6 +154,7 @@
 | `GET /stats?days=30` | 统计；`days=0` 全部时段 |
 | `GET /settings` / `PUT /settings` | 设置；`ui` 字段级合并清洗 |
 | `GET /reminders` | `collectReminders()` 结果 |
+| `GET /health` | `{ appId, service, version, schemaVersion, instanceId, readOnly, readOnlyReason, dataHealth: { schemaVersion, backupKeepDays, locked: [{ file, quarantinedTo, message }] } }` |
 | `GET /backup` | 导出备份包 `{ format, schemaVersion, exportedAt, warnings, data }` |
 | `POST /backup` | 导入恢复；校验→快照→替换→失败回滚；返回 `{ ok, imported, schemaVersion, preImportBackup }` |
 | `GET /search?q=&limit=20` | 跨日程（标题/描述/地点，**跳过成就记录**）、目标（标题/描述/里程碑）、情绪（note/extra/mood）；大小写不敏感；`limit` 最大 50；空 q 返回空结果 |
@@ -170,4 +171,4 @@
 - `daily`：最近 `span` 天（全部时段时 30 天）的 `[{ date, total, completed, rate }]`，最后一项是今天
 - `moodTrend`：`[{ date, mood }]`（每天取最后一次）
 - `moodCounts`：各情绪出现天数
-- `moodCompletion`：`[{ mood, days, events, completionRate, score }]` —— 按当天最后一次情绪分组，只统计当天有日程的日子；`score` 是 1–5 的轻量对照分（不代表心理测量）
+- `moodCompletion`：`[{ mood, days, events, completionRate, score }]` —— 按当天最后一次情绪分组，只统计当天有日程的日子；`score` 是 1–5 的轻量对照分（不代表心理测量）；`other` 不参与计分，`score` 为 `null`

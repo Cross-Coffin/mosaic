@@ -134,6 +134,7 @@ function renderCurrent(items) {
   syncSoundBtnUI();
 
   if (isNewItem) {
+    setActionError('');
     startAlarmChime();
     const focusTarget = $('#alarm-snooze-btn');
     if (focusTarget) focusTarget.focus({ preventScroll: true });
@@ -161,6 +162,15 @@ function clearEverything() {
   stopAlarmChime();
 }
 
+// 动作失败的可见提示（闹钟窗口里没有别的地方能告诉用户「这一下没生效」）
+function setActionError(msg) {
+  const el = $('#alarm-error');
+  if (!el) return;
+  el.textContent = msg || '';
+  el.hidden = !msg;
+  if (msg) scheduleReportHeight();
+}
+
 // ---------- 动作：停止 / 稍后提醒 / 点亮这块拼图（绝不静默失败） ----------
 function notifyAction() {
   if (window.mosaicHost && typeof window.mosaicHost.notifyPopupAction === 'function') {
@@ -186,6 +196,7 @@ async function doAction(kind) {
   }
 
   busy = true;
+  setActionError('');
   try {
     let url, method, body;
     if (kind === 'snooze') {
@@ -206,7 +217,11 @@ async function doAction(kind) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      let detail = '';
+      try { const e = await res.json(); if (e && e.error) detail = String(e.error); } catch (_) {}
+      throw new Error(detail || `HTTP ${res.status}`);
+    }
 
     dismissed.set(itemKey(item), Date.now());
     serverItems = serverItems.filter((x) => itemKey(x) !== itemKey(item));
@@ -220,6 +235,8 @@ async function doAction(kind) {
     notifyAction();
   } catch (err) {
     console.error('[mosaic alarm] 操作失败:', err);
+    const detail = err && err.message ? String(err.message) : '';
+    setActionError(detail && !/^HTTP /.test(detail) ? `操作没有生效：${detail}` : '操作没有生效，请再试一次');
   } finally {
     busy = false;
   }

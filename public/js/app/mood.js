@@ -70,9 +70,6 @@ function renderMood() {
 
   renderMoodPicker();
 
-  // 每次渲染都清空输入，等用户写新的一条随笔
-  $('#mood-note').value = '';
-
   // 近 30 天趋势：一天可出现多个表情，超过 5 个折叠，点 +N 展开当天全部
   const cut = dateDaysAgo(30);
   const last30 = state.moods.filter((m) => m.date >= cut);

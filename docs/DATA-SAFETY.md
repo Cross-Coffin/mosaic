@@ -1,6 +1,6 @@
-# Mosaic 数据安全说明（v1.2.0）
+# Mosaic 数据安全说明（v1.7.0）
 
-Mosaic 的数据都在本机 `data/`（打包后是 exe 旁的 `data/`）。本文说明 v1.1.0 起数据层怎么防止「写坏 / 写丢 / 被空数据覆盖」，以及出问题时怎么恢复；v1.2.0 起新增回收站（`trash.json`）；v1.4.0 起新增事件完成时间 `completedAt` 与自动派生的只读成就记录；当前数据格式为 schemaVersion 4（成就改用 `achievementRef`、`[completedAt−1h, completedAt)` 时段且不带提醒字段）。
+Mosaic 的数据都在本机 `data/`（打包后是 exe 旁的 `data/`）。本文说明 v1.1.0 起数据层怎么防止「写坏 / 写丢 / 被空数据覆盖」，以及出问题时怎么恢复；v1.2.0 起新增回收站（`trash.json`）；v1.4.0 起新增事件完成时间 `completedAt` 与自动派生的只读成就记录；当前数据格式为 schemaVersion 4（成就改用 `achievementRef`、`[completedAt−1h, completedAt)` 时段且不带提醒字段）；v1.7.0 起对高版本数据进入只读保护，并在主视图顶部显示数据健康横幅。
 
 ## 目录里有什么
 
@@ -31,6 +31,14 @@ Mosaic 的数据都在本机 `data/`（打包后是 exe 旁的 `data/`）。本�
 - 解除方式只有两种：
   1. 在设置浮层「导入恢复」导入一份合法备份（导入接口在校验通过后会清掉锁定标记并整库写入）；
   2. 关闭 Mosaic，人工处理：从 `backups/` 或 `.corrupt-*` 里找回数据，放回 `<name>.json` 并删除 `<name>.json.locked`。
+- 只读/隔离状态会通过 `GET /api/health` 的 `dataHealth.locked` 上报；主视图顶部横幅会显示被隔离文件的提示，不用等到写失败才发现。
+
+## 只读保护（v1.7.0）
+
+- 当 `data/meta.json` 的 `schemaVersion` **高于**当前程序支持的 `SCHEMA_VERSION`（例如数据来自更新版本的 Mosaic）时，启动不再只是打印一行告警：`runStartupMigrations()` 跳过迁移并把进程标记为只读（`store.isReadOnly()`），不写 `meta.json`、不做任何迁移落盘。
+- 只读期间：所有 `GET` / `HEAD` 照常可读；其它方法的 `/api` 请求在进入路由前统一返回 `503 { error: '…当前为只读保护，未写入任何数据；请升级 Mosaic 后再修改' }`；即使绕过 HTTP，`persist()` 也会抛 `DATA_READ_ONLY`，因此设置、导入恢复、删除、清空回收站等都不会改盘。
+- `GET /api/health` 增加 `readOnly` / `readOnlyReason` / `dataHealth`，前端 `loadAll()` 读取后在每个主视图顶部显示橙色横幅（只读原因或隔离提示）；正常时不显示。
+- 解除方式：升级到能识别该 schema 的 Mosaic 版本。只读模式下不接受任何写入（包括导入恢复），因为那会覆盖更新版本的数据；如确需回退数据，先手动备份整个 `data/` 目录再人工处理。
 
 ## 导出与导入恢复
 
@@ -70,4 +78,4 @@ cd E:\DS\WORK\mosaic
 & D:\nodejs\node.exe --test
 ```
 
-测试全部在系统临时目录建独立数据目录，不读写项目 `data/`，也不会碰 `mosaic_demo/`。覆盖：首次启动建库、`.bak` 与日备份、损坏隔离与持久锁定、迁移与 `.bak` 保留、备份路由（含隔离恢复通道）、API 导出/导入（校验失败不改数据、导入前快照、旧版本备份导入）、日期工具、提醒排程纯函数，以及成就记录的对账、只读保护、v2→v3 迁移与 `completedAt` 行为（`test/achievements.test.js`）。
+测试全部在系统临时目录建独立数据目录，不读写项目 `data/`，也不会碰 `mosaic_demo/`。覆盖：首次启动建库、`.bak` 与日备份、损坏隔离与持久锁定、迁移与 `.bak` 保留、备份路由（含隔离恢复通道）、API 导出/导入（校验失败不改数据、导入前快照、旧版本备份导入）、日期工具、提醒排程纯函数，以及成就记录的对账、只读保护、v2→v3 迁移与 `completedAt` 行为（`test/achievements.test.js`）；v1.7 新增完成/取消完成的提醒复活与整表目标编辑（`test/v17.test.js`）、高版本数据只读保护（`test/readonly.test.js`）、损坏隔离 health 提示（`test/health-locked.test.js`）。

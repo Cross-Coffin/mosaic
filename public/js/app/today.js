@@ -9,18 +9,36 @@ import { renderMosaicPage } from './mosaic.js';
 import { renderStats } from './stats.js';
 
 async function loadAll() {
-  const [events, goals, moods, settings, stats] = await Promise.all([
+  const [events, goals, moods, settings, stats, health] = await Promise.all([
     api('GET', '/events'),
     api('GET', '/goals'),
     api('GET', '/moods?days=0'), // 拼图可翻到往年，情绪记录需要全量
     api('GET', '/settings'),
     api('GET', '/stats?days=' + encodeURIComponent(state.statsDays)),
+    api('GET', '/health').catch(() => null), // 健康摘要失败不阻塞主数据加载
   ]);
   state.events = events;
   state.goals = goals;
   state.moods = moods;
   state.settings = settings;
   state.stats = stats;
+  state.health = health;
+  renderDataHealth();
+}
+
+// 数据健康提示：只读保护（数据 schema 高于当前程序）或某些数据资源被损坏隔离时，在主内容顶部明示
+function renderDataHealth() {
+  const el = $('#data-health-banner');
+  const text = $('#data-health-text');
+  if (!el || !text) return;
+  const h = state.health || {};
+  const msgs = [];
+  if (h.readOnly) msgs.push(h.readOnlyReason || '当前为只读保护');
+  const locked = h.dataHealth && Array.isArray(h.dataHealth.locked) ? h.dataHealth.locked : [];
+  for (const l of locked) if (l && l.message) msgs.push(l.message);
+  if (!msgs.length) { el.hidden = true; text.textContent = ''; return; }
+  text.textContent = msgs.join('；');
+  el.hidden = false;
 }
 
 function switchView(name) {

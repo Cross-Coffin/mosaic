@@ -38,6 +38,7 @@ const DEFAULT_UI = {
 };
 
 const DEFAULT_SETTINGS = {
+  // 旧版设置字段：保留默认值与 PUT 白名单只为兼容旧备份 / 旧前端，当前界面不读取
   userName: '我',
   weekStart: 1, // 0=周日 1=周一
   workStart: '09:00',
@@ -45,6 +46,9 @@ const DEFAULT_SETTINGS = {
   hallFeatured: [], // 统计页陈列馆自选展示的 4 座目标 id；空数组表示自动取最近收录的 4 座
   ui: Object.assign({}, DEFAULT_UI),
 };
+
+// 只读保护信息：meta.json 的 schemaVersion 高于本程序支持的 SCHEMA_VERSION 时设置，见 runStartupMigrations()
+let readOnlyInfo = null;
 
 function ensureDataDir() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -346,6 +350,11 @@ const store = {
 };
 
 function persist(name) {
+  if (readOnlyInfo) {
+    const err = new Error(`${readOnlyInfo.reason}。当前为只读保护，未写入任何数据；请升级 Mosaic 后再修改`);
+    err.code = 'DATA_READ_ONLY';
+    throw err;
+  }
   const file = path.join(DATA_DIR, FILES[name]);
   const lock = lockedResources.get(file);
   if (lock) {
@@ -359,6 +368,9 @@ function persist(name) {
 function runStartupMigrations() {
   const current = readSchemaVersion();
   if (current > SCHEMA_VERSION) {
+    readOnlyInfo = {
+      reason: `数据来自更新版本的 Mosaic（数据 schema v${current}，当前程序最高支持 v${SCHEMA_VERSION}）`,
+    };
     console.warn(`[mosaic] meta.json 版本 v${current} 高于程序支持的 v${SCHEMA_VERSION}，跳过迁移`);
     return;
   }
@@ -382,6 +394,15 @@ function runStartupMigrations() {
 }
 
 runStartupMigrations();
+
+// 只读保护：数据 schema 比当前程序新时，整个会话拒绝任何写入，避免旧代码用旧结构覆盖新数据
+function isReadOnly() {
+  return !!readOnlyInfo;
+}
+
+function getReadOnlyReason() {
+  return readOnlyInfo ? readOnlyInfo.reason : null;
+}
 
 // 导入前把当前全部数据存一份完整快照（backups/pre-import-*.json，只留最近 PRE_IMPORT_KEEP 份）
 function snapshotBeforeImport() {
@@ -427,5 +448,5 @@ module.exports = {
   ensureDataDir, loadJson, saveJson,
   store, persist, uid, now,
   migrateData, readSchemaVersion, writeMeta,
-  clearDataLocks, getDataHealth, snapshotBeforeImport,
+  clearDataLocks, getDataHealth, snapshotBeforeImport, isReadOnly, getReadOnlyReason,
 };
