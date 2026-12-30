@@ -88,6 +88,8 @@ function renderView(name) {
 function renderToday() {
   const t = todayStr();
   const d = new Date();
+  const nowStamp = `${fmtDate(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const isOverdue = (e) => !e.completed && !!e.end && e.end < nowStamp;
   $('#today-title').textContent = '今日';
   $('#today-sub').textContent = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 · 星期${'日一二三四五六'[d.getDay()]}`;
   $('#sidebar-date').textContent = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
@@ -124,7 +126,10 @@ function renderToday() {
   $('#quad-count').textContent = `${active.length} 项待办`;
 
   // 时间线
+  // 已超时未完成置顶，未完成正常排中，已完成沉底；组内维持原排序
+  const rank = (e) => e.completed ? 2 : isOverdue(e) ? 0 : 1;
   const sorted = [...todayEvents].sort((a, b) => {
+    if (rank(a) !== rank(b)) return rank(a) - rank(b);
     const aStartToday = eventStartDay(a) === t ? 1 : 0;
     const bStartToday = eventStartDay(b) === t ? 1 : 0;
     if (aStartToday !== bStartToday) return aStartToday - bStartToday; // 今日继续进行的排前面
@@ -135,8 +140,11 @@ function renderToday() {
     const multi = isMultiDayEvent(e);
     const endDay = eventEndDay(e);
     const left = Math.max(0, dayDiff(t, endDay));
+    const overdue = isOverdue(e);
     const timeTile = e.completed
       ? '<div class="tl-time tl-time-done">已完成</div>'
+      : overdue
+        ? `<div class="tl-time tl-time-overdue" title="截止时间：${escapeHtml(String(e.end).replace('T', ' '))}">已超时</div>`
       : (multi && eventStartDay(e) !== t)
         ? '<div class="tl-time tl-time-live">进行中</div>'
         : `<div class="tl-time">${e.allDay ? '全天' : fmtTime(e.start)}</div>`;
@@ -165,7 +173,7 @@ function renderToday() {
       if (!e.completed) occBtns += `<span class="tl-defer tl-skip" data-skip-occ="${occId}" role="button" tabindex="0" title="这一次跳过，不再出现（可在下方恢复）" aria-label="跳过本次：${nm}">跳过</span>`;
     }
     return `
-      <div class="tl-item ${e.completed ? 'done' : ''}" data-edit="${e.id}" role="button" tabindex="0" title="点击编辑事件" style="--ev-color:${TYPE_COLOR[e.type] || '#a8b0bf'}">
+      <div class="tl-item ${e.completed ? 'done' : ''} ${overdue ? 'is-overdue' : ''}" data-edit="${e.id}" role="button" tabindex="0" title="点击编辑事件" style="--ev-color:${TYPE_COLOR[e.type] || '#a8b0bf'}">
         ${timeTile}
         <div class="tl-body">
           <div class="tl-title">${escapeHtml(e.title)}</div>

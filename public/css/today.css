@@ -64,6 +64,15 @@
   font-size: 10.5px; font-weight: 700; letter-spacing: 0.02em;
   color: #2e8b57; background: #edfaf3; border-color: #cdeedc; opacity: 1;
 }
+.tl-time.tl-time-overdue {
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.02em;
+  color: #c0392b; background: #fff0ee; border-color: #ffc9c2; opacity: 1;
+}
+.tl-item.is-overdue {
+  border-color: #ffd2cc; background: linear-gradient(180deg, #fff8f7, #fff);
+}
+.tl-item.is-overdue:hover { border-color: #ff9f93; box-shadow: 0 6px 16px rgba(214, 48, 49, 0.09); }
+.tl-item.is-overdue .tl-done { border-color: #f0a8a1; }
 .tl-body { flex: 1; min-width: 0; }
 .tl-title { font-weight: 600; font-size: 14px; line-height: 1.35; }
 .tl-meta { font-size: 11.5px; color: var(--text-sub); margin-top: 3px; }
