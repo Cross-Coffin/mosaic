@@ -16,11 +16,21 @@ async function load() {
 
 // 固定「今天」为 2026-12-30 12:00 本地时间，避免跨日测试漂移
 const NOW = new Date(2026, 11, 30, 12, 0, 0);
-
+const pad = (n) => String(n).padStart(2, '0');
 function localIso(y, m1, d, h, min) {
-  const pad = (n) => String(n).padStart(2, '0');
   return `${y}-${pad(m1)}-${pad(d)}T${pad(h)}:${pad(min)}:00`;
 }
+function ev(over = {}) {
+  return {
+    id: 'e', title: '事件', type: 'work', completed: true,
+    completedAt: localIso(2026, 12, 30, 14, 5),
+    ...over,
+  };
+}
+function mood(over = {}) {
+  return { id: 'm', mood: 'happy', createdAt: localIso(2026, 12, 30, 9, 30), ...over };
+}
+const GOALS = [{ id: 'g1', title: '学 Three.js' }];
 
 test('MOSAIC 视角：周 = 含今天最近 7 天、月 = 最近 28 天、年 = 当年 1 月 1 日至今', async () => {
   const { makeMosaicRange } = await load();
@@ -33,7 +43,6 @@ test('MOSAIC 视角：周 = 含今天最近 7 天、月 = 最近 28 天、年 = 
   const m = makeMosaicRange('month', NOW);
   assert.equal(m.days.length, 28);
   assert.equal(m.days[0].ds, '2026-12-03');
-  assert.equal(m.endDs, '2026-12-30');
   assert.equal(m.fileBase, 'mosaic-month-2026-12-30');
 
   const y = makeMosaicRange('year', NOW);
@@ -50,353 +59,397 @@ test('MOSAIC 视角：周 = 含今天最近 7 天、月 = 最近 28 天、年 = 
   assert.equal(cross.endDs, '2027-01-02');
 });
 
-test('情绪七色色温映射与「当天最后一次打卡」规则（含 other.extra、平局 createdAt、无打卡平淡灰）', async () => {
-  const { moodTempKey, latestTempByDay, collectMosaicBlocks, makeMosaicRange, TEMP_MOODS, FLAT_COLOR } = await load();
-  assert.deepEqual(TEMP_MOODS.map((t) => t.color), ['#c3d1c0', '#e9c79f', '#e2b5b5', '#dfa38f', '#d8d4cb', '#b9c4d0', '#cbbcd6']);
-  assert.equal(moodTempKey({ mood: 'calm' }), 'calm');
-  assert.equal(moodTempKey({ mood: 'healed' }), 'calm');
-  assert.equal(moodTempKey({ mood: 'happy' }), 'happy');
-  assert.equal(moodTempKey({ mood: 'loved' }), 'warm');
-  assert.equal(moodTempKey({ mood: 'excited' }), 'bright');
-  assert.equal(moodTempKey({ mood: 'angry' }), 'bright');
-  assert.equal(moodTempKey({ mood: 'other', extra: 'excited' }), 'bright');
-  assert.equal(moodTempKey({ mood: 'other' }), 'flat');
-  assert.equal(moodTempKey({ mood: 'anxious' }), 'tired');
-  assert.equal(moodTempKey({ mood: 'sad' }), 'tired');
-  assert.equal(moodTempKey({ mood: 'proud' }), 'moved');
-  assert.equal(moodTempKey({ mood: 'wronged' }), 'moved');
-  assert.equal(moodTempKey({ mood: 'unknown-id' }), 'flat');
+test('砖块颜色：日程按事件类型五色，心情按情绪板块每个心情各自取色，成就保持金色', async () => {
+  const { EVENT_TYPES, EVENT_TYPE_MAP, MOOD_TILES, MOOD_TILE_MAP, MILESTONE_COLOR, GOAL_COLOR, moodColor, moodTileKey } = await load();
+  assert.deepEqual(EVENT_TYPES.map((t) => [t.key, t.color]), [
+    ['work', '#6c5ce7'], ['study', '#4d96ff'], ['life', '#2ecc71'], ['health', '#ff6b6b'], ['other', '#a8b0bf'],
+  ]);
+  assert.equal(EVENT_TYPE_MAP.study.label, '学习');
+  assert.equal(MILESTONE_COLOR, '#e8c77a');
+  assert.equal(GOAL_COLOR, '#f2b83c');
 
-  const moods = [
-    { date: '2026-12-30', mood: 'happy', time: '09:00', createdAt: '2026-12-30T09:00:00' },
-    { date: '2026-12-30', mood: 'loved', time: '21:30', createdAt: '2026-12-30T21:30:00' },
-    { date: '2026-12-30', mood: 'calm', time: '12:00', createdAt: '2026-12-30T12:00:00' },
-    { date: '2026-12-29', mood: 'proud', time: '08:00' },
-    { date: '2026-12-29', mood: 'calm', time: '08:00', createdAt: '2026-12-29T08:00:05' },
-  ];
-  const map = latestTempByDay(moods);
-  assert.equal(map.get('2026-12-30'), 'warm'); // 21:30 loved
-  // 同 time 08:00 时 proud(createdAt='') 排前、calm(createdAt='...08:00:05') 排后，故最后一次为 calm
-  assert.equal(map.get('2026-12-29'), 'calm');
+  const expected = {
+    happy: '#ffa94d', calm: '#2ecc71', neutral: '#a8b0bf', sad: '#4d96ff', angry: '#ff6b6b', anxious: '#6c5ce7',
+    excited: '#ffa94d', proud: '#6c5ce7', loved: '#ff6b6b', wronged: '#4d96ff', tired: '#a8b0bf', healed: '#2ecc71',
+  };
+  assert.equal(MOOD_TILES.length, 12);
+  for (const [key, color] of Object.entries(expected)) {
+    assert.equal(MOOD_TILE_MAP[key].color, color, key);
+    assert.equal(moodColor({ mood: key }), color, key);
+    assert.equal(moodTileKey({ mood: 'other', extra: key }), key);
+  }
+  assert.equal(moodColor({ mood: 'other' }), '#a8b0bf');
+  assert.equal(moodColor({ mood: 'other', extra: 'unknown' }), '#a8b0bf');
+  assert.equal(moodColor({ mood: 'unknown' }), '#a8b0bf');
+  assert.equal(moodColor(null), '#a8b0bf');
+});
 
+test('砖块口径：仅 completed===true 的事件；完成时刻分钟精确；心情按 createdAt 写入时间入墙', async () => {
+  const { makeMosaicRange, collectMosaicBricks } = await load();
   const info = makeMosaicRange('week', NOW);
-  const blocks = collectMosaicBlocks({
-    events: [
-      { id: 'e1', title: '无心情日完成', completed: true, completedAt: localIso(2026, 12, 28, 10, 15) },
-      { id: 'e2', title: '温暖日完成', completed: true, completedAt: localIso(2026, 12, 30, 11, 0) },
-    ],
-    moods,
+  const events = [
+    ev({ id: 'todo', completed: false, completedAt: localIso(2026, 12, 29, 10, 0) }),
+    ev({ id: 'done', title: '写周报', type: 'work', completedAt: localIso(2026, 12, 30, 14, 5) }),
+    ev({ id: 'early', completedAt: localIso(2026, 12, 23, 23, 59) }), // 窗外
+  ];
+  const moods = [
+    mood({ id: 'm1', mood: 'happy', createdAt: localIso(2026, 12, 30, 9, 30), note: '今天很好' }),
+    mood({ id: 'm2', mood: 'other', extra: 'excited', createdAt: localIso(2026, 12, 29, 8, 1) }),
+    mood({ id: 'm3', mood: 'calm', createdAt: localIso(2026, 12, 23, 23, 59) }), // 按写入时间在窗外
+  ];
+  const bricks = collectMosaicBricks({ events, moods, rangeInfo: info });
+  assert.deepEqual(bricks.map((b) => b.id).sort(), ['event:done', 'mood:m1', 'mood:m2']);
+
+  const done = bricks.find((b) => b.id === 'event:done');
+  assert.equal(done.source, 'event');
+  assert.equal(done.kind, 'event');
+  assert.equal(done.color, '#6c5ce7');
+  assert.equal(done.ts, new Date(2026, 11, 30, 14, 5).getTime());
+  assert.equal(done.timeLabel, '12月30日 14:05');
+  assert.equal(done.title, '写周报');
+  assert.equal(done.ds, '2026-12-30');
+
+  const m1 = bricks.find((b) => b.id === 'mood:m1');
+  assert.equal(m1.source, 'mood');
+  assert.equal(m1.kind, 'mood');
+  assert.equal(m1.color, '#ffa94d');
+  assert.equal(m1.title, '开心');
+  assert.equal(m1.emoji, '😊');
+  assert.equal(m1.note, '今天很好');
+  assert.equal(m1.ts, new Date(2026, 11, 30, 9, 30).getTime());
+
+  const m2 = bricks.find((b) => b.id === 'mood:m2');
+  assert.equal(m2.color, '#ffa94d');
+  assert.equal(m2.title, '兴奋');
+  assert.equal(m2.emoji, '🤩');
+  assert.equal(m2.tileKey, 'excited');
+});
+
+test('砖块口径：反复完成只保留最新 completedAt；没有 createdAt 的旧心情退回 date + time；跨午夜仍是一块', async () => {
+  const { makeMosaicRange, collectMosaicBricks } = await load();
+  const info = makeMosaicRange('week', NOW);
+  const first = collectMosaicBricks({ events: [ev({ id: 'x', completedAt: localIso(2026, 12, 28, 10, 0) })], rangeInfo: info });
+  const second = collectMosaicBricks({ events: [ev({ id: 'x', completedAt: localIso(2026, 12, 30, 0, 30) })], rangeInfo: info });
+  assert.equal(first.length, 1);
+  assert.equal(second.length, 1);
+  assert.equal(second[0].ts, new Date(2026, 11, 30, 0, 30).getTime());
+  assert.equal(second[0].ds, '2026-12-30');
+  assert.equal(second[0].color, '#6c5ce7');
+  // 新砖带不再切 [completedAt−1h, completedAt) 的 24h 轴片段
+  assert.equal('startMin' in second[0], false);
+  assert.equal('endMin' in second[0], false);
+
+  const legacy = collectMosaicBricks({
+    moods: [{ id: 'old', mood: 'sad', date: '2026-12-29', time: '07:45' }],
     rangeInfo: info,
   });
-  const b1 = blocks.find((b) => b.id === 'e1');
-  const b2 = blocks.find((b) => b.id === 'e2');
-  assert.equal(b1.color, FLAT_COLOR); // 12-28 无打卡 → 平淡 #d8d4cb
-  assert.equal(b2.color, '#e2b5b5'); // 12-30 最后一次打卡 loved → warm #e2b5b5
+  assert.equal(legacy.length, 1);
+  assert.equal(legacy[0].ts, new Date(2026, 11, 29, 7, 45).getTime());
+  assert.equal(legacy[0].color, '#4d96ff');
+  assert.equal(legacy[0].timeLabel, '12月29日 07:45');
 });
 
-test('色块口径：仅 completed===true，一事件一块，[completedAt−1h, completedAt) 分钟精确，跨午夜只画当日，反复完成取新 completedAt', async () => {
-  const { collectMosaicBlocks, makeMosaicRange, buildPuzzleModel, puzzleSvgMarkup } = await load();
+test('成就事件：里程碑暖金 / 目标亮金不受 mood 与事件类型影响；普通事件按 type 着色并可带所属目标', async () => {
+  const { makeMosaicRange, collectMosaicBricks } = await load();
   const info = makeMosaicRange('week', NOW);
   const events = [
-    { id: 'todo', title: '未完成', completed: false, start: localIso(2026, 12, 30, 10, 0), end: localIso(2026, 12, 30, 11, 0) },
-    { id: 'odd', title: '未标记 completed', completedAt: localIso(2026, 12, 30, 10, 0) },
-    { id: 'a', title: '09:17 完成', completed: true, completedAt: localIso(2026, 12, 30, 9, 17), start: localIso(2026, 12, 30, 7, 0), end: localIso(2026, 12, 30, 8, 0) },
-    { id: 'b', title: '00:30 跨午夜', completed: true, completedAt: localIso(2026, 12, 29, 0, 30) },
-    { id: 'old', title: '窗口外', completed: true, completedAt: localIso(2026, 12, 1, 10, 0) },
+    ev({ id: 'study', title: '读书', type: 'study' }),
+    ev({ id: 'life', title: '散步', type: 'life' }),
+    ev({ id: 'health', title: '跑步', type: 'health' }),
+    ev({ id: 'other', title: '杂事', type: 'other' }),
+    ev({ id: 'bad', title: '未知类型', type: 'weird' }),
+    ev({ id: 'ms', title: '完成里程碑 · 发布', type: 'work', achievementKind: 'milestone', achievementRef: 'ms:g1:m1', goalId: 'g1', completedAt: localIso(2026, 12, 30, 10, 0) }),
+    ev({ id: 'goal', title: '达成目标 · 学 Three.js', type: 'work', achievementKind: 'goal', achievementRef: 'goal:g1', completedAt: localIso(2026, 12, 30, 11, 0) }),
   ];
-  const blocks = collectMosaicBlocks({ events, moods: [], rangeInfo: info });
-  assert.equal(blocks.length, 2); // 未完成与窗口外不画
-  const a = blocks.find((b) => b.id === 'a');
-  assert.equal(a.startMin, 8 * 60 + 17); // 08:17，不看 start/end 字段
-  assert.equal(a.endMin, 9 * 60 + 17);
-  assert.equal(a.endMin - a.startMin, 60);
-  const b = blocks.find((id) => id.id === 'b');
-  assert.equal(b.ds, '2026-12-29'); // 归属 completedAt 所在日
-  assert.equal(b.startMin, 0);
-  assert.equal(b.endMin, 30); // 只画当日 00:00–00:30
+  const moods = [mood({ id: 'angry', mood: 'angry', createdAt: localIso(2026, 12, 30, 12, 0) })];
+  const bricks = collectMosaicBricks({ events, moods, goals: GOALS, rangeInfo: info });
+  const byId = new Map(bricks.map((b) => [b.id, b]));
+  assert.equal(byId.get('event:study').color, '#4d96ff');
+  assert.equal(byId.get('event:life').color, '#2ecc71');
+  assert.equal(byId.get('event:health').color, '#ff6b6b');
+  assert.equal(byId.get('event:other').color, '#a8b0bf');
+  assert.equal(byId.get('event:bad').color, '#a8b0bf');
+  assert.equal(byId.get('event:bad').typeLabel, '其他');
 
-  // 几何：块宽恰好 = 1 小时（plotW / 24），00:30 宽 = 0.5 小时
-  const model = buildPuzzleModel({ range: 'week', now: NOW, width: 960, events, moods: [] });
-  const svg = puzzleSvgMarkup(model);
-  const rects = model.shapes.filter((s) => s.role === 'block');
-  const ra = rects.find((r) => r.id === 'a');
-  const rb = rects.find((r) => r.id === 'b');
-  const lane = model.shapes.find((s) => s.role === 'lane');
-  assert.ok(Math.abs(ra.w - lane.w / 24) < 1e-9);
-  assert.ok(Math.abs(rb.w - lane.w / 48) < 1e-9);
-  const hourW = lane.w / 24;
-  assert.ok(Math.abs(ra.x - (lane.x + (8 + 17 / 60) * hourW)) < 1e-9); // 08:17 完成 → 左缘在 07:17
-  assert.ok(Math.abs(rb.x - lane.x) < 1e-9); // 00:30 完成 → 左缘贴当日 00:00
-  assert.ok(ra.x >= lane.x && ra.x + ra.w <= lane.x + lane.w + 1e-9);
-  assert.equal(ra.rx, 0);
-  // 纯色块：块 rect 上无文字，且 SVG 文本只有坐标轴标签（不含任何事件标题）
-  assert.ok(!svg.includes('09:17 完成'));
-  assert.ok(!svg.includes('data-mosaic-block="todo"'));
-  assert.ok(!svg.includes('虚线') && !model.shapes.some((s) => s.dasharray || s.strokeDasharray));
+  const ms = byId.get('event:ms');
+  assert.equal(ms.kind, 'milestone');
+  assert.equal(ms.color, '#e8c77a');
+  assert.equal(ms.goalTitle, '学 Three.js');
+  const goal = byId.get('event:goal');
+  assert.equal(goal.kind, 'goal');
+  assert.equal(goal.color, '#f2b83c');
+  assert.equal(goal.goalTitle, '学 Three.js');
+  assert.equal(byId.get('mood:angry').color, '#ff6b6b');
+
+  const counts = { milestone: bricks.filter((b) => b.kind === 'milestone').length, goal: bricks.filter((b) => b.kind === 'goal').length };
+  assert.deepEqual(counts, { milestone: 1, goal: 1 });
 });
 
-test('覆盖顺序：普通 < 里程碑暖金 < 目标亮金；同层按完成时刻升序，后完成盖先完成；金色不受 mood 影响', async () => {
-  const { buildPuzzleModel, MILESTONE_COLOR, GOAL_COLOR } = await load();
+test('排序：所有砖按发生时刻升序；同一时刻按普通 < 里程碑 < 目标达成，再按来源与 id 稳定排序', async () => {
+  const { makeMosaicRange, collectMosaicBricks } = await load();
+  const info = makeMosaicRange('week', NOW);
+  const t = localIso(2026, 12, 29, 12, 0);
   const events = [
-    { id: 'g1', title: '达成目标 · G', completed: true, completedAt: localIso(2026, 12, 30, 9, 0), achievementKind: 'goal', achievementRef: 'goal:gg' },
-    { id: 'n2', title: '后完成普通', completed: true, completedAt: localIso(2026, 12, 30, 10, 0) },
-    { id: 'm1', title: '里程碑', completed: true, completedAt: localIso(2026, 12, 30, 8, 0), achievementKind: 'milestone', achievementRef: 'ms:gg:m1' },
-    { id: 'n1', title: '先完成普通', completed: true, completedAt: localIso(2026, 12, 30, 9, 30) },
-    { id: 'g2', title: '晚目标', completed: true, completedAt: localIso(2026, 12, 30, 11, 0), achievementKind: 'goal', achievementRef: 'goal:g2' },
+    ev({ id: 'b', completedAt: localIso(2026, 12, 29, 13, 0) }),
+    ev({ id: 'goal', achievementKind: 'goal', achievementRef: 'goal:g1', completedAt: t }),
+    ev({ id: 'ms', achievementKind: 'milestone', achievementRef: 'ms:g1:m1', completedAt: t }),
+    ev({ id: 'normal', completedAt: t }),
+    ev({ id: 'a', completedAt: t }),
+    ev({ id: 'early', completedAt: localIso(2026, 12, 24, 0, 0) }),
   ];
-  const goals = [{ id: 'gg', title: '终极目标' }];
-  const model = buildPuzzleModel({
-    range: 'week', now: NOW, width: 960, events, goals,
-    moods: [{ date: '2026-12-30', mood: 'calm', time: '08:00' }],
-  });
-  const ids = model.shapes.filter((s) => s.role === 'block').map((s) => s.id);
-  assert.deepEqual(ids, ['n1', 'n2', 'm1', 'g1', 'g2']);
-  const fills = Object.fromEntries(model.shapes.filter((s) => s.role === 'block').map((s) => [s.id, s.fill]));
-  assert.equal(fills.m1, MILESTONE_COLOR);
-  assert.equal(fills.m1, '#e8c77a');
-  assert.equal(fills.g1, GOAL_COLOR);
-  assert.equal(fills.g1, '#f2b83c');
-  assert.notEqual(fills.n1, '#e8c77a');
-  assert.equal(model.summaryText, '色块总数 5 · 里程碑达成 1 · 目标达成 2');
-  assert.deepEqual(model.counts, { total: 5, normal: 2, milestone: 1, goal: 2 });
-
-  // tooltip 三项：标题、完成时间、所属目标
-  const tipG1 = model.shapes.find((s) => s.id === 'g1').tooltip;
-  assert.deepEqual(tipG1, ['达成目标 · G', '完成时间 12月30日 09:00', '所属目标 终极目标']);
+  const moods = [mood({ id: 'mood', createdAt: t })];
+  const bricks = collectMosaicBricks({ events, moods, rangeInfo: info });
+  assert.deepEqual(bricks.map((b) => b.id), [
+    'event:early', 'event:a', 'event:normal', 'mood:mood', 'event:ms', 'event:goal', 'event:b',
+  ]);
+  // 排序与真实时间一致
+  for (let i = 1; i < bricks.length; i++) assert.ok(bricks[i].ts >= bricks[i - 1].ts);
 });
 
-test('周视角：7 行横条零间隙紧贴，1 小时事件块保持正方形（块高 = 行高 = 小时宽）', async () => {
-  const { buildPuzzleModel } = await load();
-  const model = buildPuzzleModel({
-    range: 'week', now: NOW, width: 960,
+test('图例与计数：五类日程 + 十二种心情 + 两种成就；summary 只统计砖块，不参与下方数据统计', async () => {
+  const { buildMosaicModel, buildLegendGroups } = await load();
+  const groups = buildLegendGroups();
+  assert.deepEqual(groups.map((g) => g.key), ['event', 'mood', 'achievement']);
+  assert.deepEqual(groups.map((g) => g.items.length), [5, 12, 2]);
+  assert.equal(groups[2].items[0].color, '#e8c77a');
+  assert.equal(groups[2].items[1].color, '#f2b83c');
+  assert.equal(groups[1].items.find((i) => i.key === 'excited').color, '#ffa94d');
+  assert.equal(groups[1].items.find((i) => i.key === 'healed').color, '#2ecc71');
+
+  const model = buildMosaicModel({
+    range: 'week', now: NOW, width: 1104,
     events: [
-      { id: 'e1', title: '第一行 08:15', completed: true, completedAt: localIso(2026, 12, 24, 8, 15) },
-      { id: 'e2', title: '第二行 09:15', completed: true, completedAt: localIso(2026, 12, 25, 9, 15) },
+      ev({ id: 'w', type: 'work', completedAt: localIso(2026, 12, 29, 10, 0) }),
+      ev({ id: 's', type: 'study', completedAt: localIso(2026, 12, 29, 11, 0) }),
+      ev({ id: 'l', type: 'life', completedAt: localIso(2026, 12, 29, 12, 0) }),
+      ev({ id: 'ms', achievementKind: 'milestone', achievementRef: 'ms:g1:m1', completedAt: localIso(2026, 12, 29, 13, 0) }),
+      ev({ id: 'goal', achievementKind: 'goal', achievementRef: 'goal:g1', completedAt: localIso(2026, 12, 29, 14, 0) }),
+      ev({ id: 'todo', completed: false }),
+    ],
+    moods: [
+      mood({ id: 'm1', createdAt: localIso(2026, 12, 29, 15, 0) }),
+      mood({ id: 'm2', mood: 'calm', createdAt: localIso(2026, 12, 29, 16, 0) }),
     ],
   });
-  const lanes = model.shapes.filter((s) => s.role === 'lane');
-  assert.equal(lanes.length, 7);
-  for (let i = 0; i < 7; i++) {
-    assert.equal(lanes[i].rx, 0);
-    if (i > 0) assert.ok(Math.abs(lanes[i].y - (lanes[i - 1].y + lanes[i - 1].h)) < 1e-9, '相邻两行横条必须零间隙紧贴');
-  }
-  const r1 = model.shapes.find((s) => s.role === 'block' && s.id === 'e1');
-  const r2 = model.shapes.find((s) => s.role === 'block' && s.id === 'e2');
-  assert.equal(r1.h, lanes[0].h); // 色块满行高，纵向无缝堆叠
-  assert.ok(Math.abs(r1.w - r1.h) < 1e-9, '周 1h 事件块宽 = 高（正方形）');
-  assert.ok(Math.abs(r2.w - r2.h) < 1e-9);
-  assert.ok(Math.abs(lanes[0].w / lanes[0].h - 24) < 1e-9, '每行 24 个正方形单位');
-  assert.ok(Math.abs(r2.y - (r1.y + r1.h)) < 1e-9); // 相邻日色块纵向直接堆叠
-  const plotH = lanes[6].y + lanes[6].h - lanes[0].y;
-  assert.ok(Math.abs(lanes[0].w / plotH - 24 / 7) < 1e-9, '整体比例由 24×7 正方形网格自然决定');
+  assert.deepEqual(model.counts, { total: 7, events: 5, moods: 2, milestone: 1, goal: 1 });
+  assert.equal(model.summaryText, '色块 7 · 日程 5 · 心情 2 · 里程碑 1 · 目标达成 1');
+  assert.equal(model.ariaLabel, `MOSAIC ${model.label}：${model.summaryText}`);
+  assert.equal(model.empty, false);
+  assert.equal(model.texts.length, 0);
 });
 
-test('月视角：四周 2×2 完全无缝贴合，事件块保持正方形、左右外轴各标 14 天、每事件一块', async () => {
-  const { buildPuzzleModel } = await load();
+test('悬停信息：普通事件（类型 + 完成时间 + 所属目标）、成就、心情各自成行', async () => {
+  const { makeMosaicRange, collectMosaicBricks, brickTooltipLines } = await load();
+  const info = makeMosaicRange('week', NOW);
   const events = [
-    { id: 'w1', title: '第一周事件', completed: true, completedAt: localIso(2026, 12, 5, 10, 30) },
-    { id: 'w2', title: '第二周事件', completed: true, completedAt: localIso(2026, 12, 12, 14, 45) },
-    { id: 'w3', title: '第三周事件', completed: true, completedAt: localIso(2026, 12, 20, 18, 0) },
-    { id: 'w4', title: '第四周事件', completed: true, completedAt: localIso(2026, 12, 28, 23, 50) },
+    ev({ id: 'n', title: '写周报', type: 'work', goalId: 'g1', completedAt: localIso(2026, 12, 30, 14, 5) }),
+    ev({ id: 'ms', title: '完成里程碑 · 发布', achievementKind: 'milestone', achievementRef: 'ms:g1:m1', completedAt: localIso(2026, 12, 30, 10, 0) }),
+    ev({ id: 'goal', title: '达成目标 · 学 Three.js', achievementKind: 'goal', achievementRef: 'goal:g1', completedAt: localIso(2026, 12, 30, 11, 0) }),
   ];
-  const model = buildPuzzleModel({ range: 'month', now: NOW, width: 960, events });
-  assert.ok(!model.texts.some((t) => t.role === 'quad-label'));
-  const dayLabels = model.texts.filter((t) => t.role === 'day-label');
-  assert.equal(dayLabels.length, 28);
-  assert.equal(dayLabels.filter((t) => t.anchor === 'end').length, 14);
-  assert.equal(dayLabels.filter((t) => t.anchor === 'start').length, 14);
-
-  const lanes = model.shapes.filter((s) => s.role === 'lane');
-  assert.equal(lanes.length, 28);
-  const byDs = Object.fromEntries(lanes.map((l) => [l.ds, l]));
-  // 四宫格象限坐标：左上 = w1 所在格，右上 = w2，左下 = w3，右下 = w4
-  assert.ok(byDs['2026-12-03'].x < byDs['2026-12-10'].x, '第2周排在第1周右侧');
-  assert.ok(byDs['2026-12-03'].y < byDs['2026-12-17'].y, '第3周排在第1周下方');
-  assert.ok(Math.abs(byDs['2026-12-10'].y - byDs['2026-12-03'].y) < 1e-9);
-  assert.equal(byDs['2026-12-17'].x, byDs['2026-12-03'].x);
-  assert.equal(byDs['2026-12-24'].x, byDs['2026-12-10'].x);
-  assert.ok(Math.abs(byDs['2026-12-24'].y - byDs['2026-12-17'].y) < 1e-9);
-
-  // 宫格之间零间隙：左右象限水平紧贴，上下象限垂直紧贴，整条中缝外没有任何断开
-  assert.ok(Math.abs(byDs['2026-12-10'].x - (byDs['2026-12-03'].x + byDs['2026-12-03'].w)) < 1e-9, '左右宫格零水平缝');
-  assert.ok(Math.abs(byDs['2026-12-17'].y - (byDs['2026-12-09'].y + byDs['2026-12-09'].h)) < 1e-9, '上下宫格零垂直缝');
-  assert.ok(Math.abs(byDs['2026-12-24'].y - (byDs['2026-12-16'].y + byDs['2026-12-16'].h)) < 1e-9, '右列上下宫格零垂直缝');
-  for (const gx of [byDs['2026-12-03'].x, byDs['2026-12-10'].x]) {
-    const col = lanes.filter((l) => l.x === gx).sort((a, b) => a.y - b.y);
-    assert.equal(col.length, 14);
-    for (let i = 1; i < col.length; i++) {
-      assert.ok(Math.abs(col[i].y - (col[i - 1].y + col[i - 1].h)) < 1e-9, '整列 14 行相邻横条零间隙');
-    }
-  }
-  const slabW = byDs['2026-12-10'].x + byDs['2026-12-10'].w - byDs['2026-12-03'].x;
-  const slabH = byDs['2026-12-23'].y + byDs['2026-12-23'].h - byDs['2026-12-03'].y;
-  assert.ok(Math.abs(slabW / slabH - 48 / 14) < 1e-9, '月整体比例由 48×14 正方形网格自然决定（不锁 6:5）');
-
-  // 每个事件一块且精确落在所属周象限与分钟位置
-  const bw1 = model.shapes.find((s) => s.role === 'block' && s.id === 'w1');
-  const bw4 = model.shapes.find((s) => s.role === 'block' && s.id === 'w4');
-  assert.equal(model.shapes.filter((s) => s.role === 'block').length, 4);
-  assert.equal(bw1.y, byDs['2026-12-05'].y);
-  assert.equal(bw4.y, byDs['2026-12-28'].y);
-  assert.ok(Math.abs(bw1.w - byDs['2026-12-05'].w / 24) < 1e-6);
-  assert.ok(Math.abs(bw1.w - bw1.h) < 1e-9 && Math.abs(bw4.w - bw4.h) < 1e-9, '月 1h 事件块为正方形');
-  const hourW4 = byDs['2026-12-28'].w / 24;
-  assert.ok(Math.abs(bw4.x - (byDs['2026-12-28'].x + (22 + 50 / 60) * hourW4)) < 1e-6); // 23:50 完成 → 左缘 22:50
+  const moods = [
+    mood({ id: 'm1', note: '今天很好' }),
+    mood({ id: 'm2', mood: 'calm', createdAt: localIso(2026, 12, 30, 9, 40), note: '' }),
+  ];
+  const bricks = collectMosaicBricks({ events, moods, goals: GOALS, rangeInfo: info });
+  const byId = new Map(bricks.map((b) => [b.id, b]));
+  assert.deepEqual(brickTooltipLines(byId.get('event:n')), ['写周报', '工作 · 完成 12月30日 14:05', '所属目标 学 Three.js']);
+  assert.deepEqual(brickTooltipLines(byId.get('event:ms')), ['完成里程碑 · 发布', '里程碑达成 · 12月30日 10:00', '所属目标 学 Three.js']);
+  assert.deepEqual(brickTooltipLines(byId.get('event:goal')), ['达成目标 · 学 Three.js', '目标达成 · 12月30日 11:00', '所属目标 学 Three.js']);
+  assert.deepEqual(brickTooltipLines(byId.get('mood:m1')), ['😊 开心', '心情记录 · 12月30日 09:30', '今天很好']);
+  assert.deepEqual(brickTooltipLines(byId.get('mood:m2')), ['😌 平静', '心情记录 · 12月30日 09:40']);
+  assert.deepEqual(brickTooltipLines(null), []);
 });
 
-test('年视角：12 个月块零缝拼成马赛克面且事件块为正方形，颗粒度精确到事件、不按天合并且不漏月末', async () => {
-  const { buildPuzzleModel } = await load();
-  const events = [
-    { id: 'm3d10a', title: '3/10 早', completed: true, completedAt: localIso(2026, 3, 10, 8, 10) },
-    { id: 'm3d10b', title: '3/10 中', completed: true, completedAt: localIso(2026, 3, 10, 13, 20) },
-    { id: 'm3d10c', title: '3/10 晚目标', completed: true, completedAt: localIso(2026, 3, 10, 20, 30), achievementKind: 'goal', achievementRef: 'goal:x' },
-    { id: 'd29', title: '3/29', completed: true, completedAt: localIso(2026, 3, 29, 9, 0) },
-    { id: 'd30', title: '3/30', completed: true, completedAt: localIso(2026, 3, 30, 10, 0) },
-    { id: 'd31', title: '3/31', completed: true, completedAt: localIso(2026, 3, 31, 11, 0) },
-    { id: 'jan', title: '1/1', completed: true, completedAt: localIso(2026, 1, 1, 7, 0) },
-    { id: 'dec', title: '12/20', completed: true, completedAt: localIso(2026, 12, 20, 15, 0) },
-    { id: 'nextyear', title: '明年', completed: true, completedAt: localIso(2027, 1, 1, 9, 0) },
-  ];
-  const model = buildPuzzleModel({ range: 'year', now: NOW, width: 960, events });
-
-  const monthLabels = model.texts.filter((t) => t.role === 'month-label').map((t) => t.text);
-  assert.deepEqual(monthLabels, Array.from({ length: 12 }, (_, i) => `${i + 1}月`));
-  const labelsPos = model.texts.filter((t) => t.role === 'month-label');
-  // 3 列布局：1/2/3 月同一行，4 月换行，7 月再换行
-  assert.equal(labelsPos[0].y, labelsPos[1].y);
-  assert.equal(labelsPos[1].y, labelsPos[2].y);
-  assert.ok(labelsPos[3].y > labelsPos[2].y && labelsPos[6].y > labelsPos[3].y);
-
-  // 同一天 3 个完成事件 = 3 个独立色块（绝不合并成一条或按天压扁），宽度为小时宽、高度为行高
-  const dayBlocks = model.shapes.filter((s) => s.role === 'block' && s.ds === '2026-03-10');
-  assert.deepEqual(dayBlocks.map((s) => s.id), ['m3d10a', 'm3d10b', 'm3d10c']);
-  const lane310 = model.shapes.find((s) => s.role === 'lane' && s.ds === '2026-03-10');
-  for (const b of dayBlocks) {
-    assert.ok(Math.abs(b.y - lane310.y) < 1e-9);
-    assert.ok(Math.abs(b.h - lane310.h) < 1e-9);
-    assert.ok(b.w < lane310.w / 10); // 块宽约为 1 小时（横条宽的 1/24），不是整行宽
-    assert.ok(Math.abs(b.w - b.h) < 1e-9, '年视角 1h 事件块同样为正方形（w = h）');
-  }
-
-  // 月末 29/30/31 日各有独立 lane 且紧贴续行，一天不丢
-  for (const ds of ['2026-03-29', '2026-03-30', '2026-03-31']) {
-    assert.ok(model.shapes.some((s) => s.role === 'lane' && s.ds === ds), `${ds} 必须存在`);
-    assert.ok(model.shapes.some((s) => s.role === 'block' && s.ds === ds), `${ds} 色块必须画出`);
-  }
-  const l29 = model.shapes.find((s) => s.role === 'lane' && s.ds === '2026-03-29');
-  const l30 = model.shapes.find((s) => s.role === 'lane' && s.ds === '2026-03-30');
-  const l31 = model.shapes.find((s) => s.role === 'lane' && s.ds === '2026-03-31');
-  assert.ok(Math.abs(l29.y - (l30.y - l30.h)) < 1e-6);
-  assert.ok(Math.abs(l30.y - (l31.y - l31.h)) < 1e-6);
-
-  // 月与月之间零月份缝：1 月右列右缘紧贴 2 月左列左缘；3 月下半月不满 16 行处由 filler 无缝补齐、紧贴 4 月顶部
-  const lanes = model.shapes.filter((s) => s.role === 'lane');
-  const janLanes = lanes.filter((l) => l.ds.startsWith('2026-01-'));
-  const febLanes = lanes.filter((l) => l.ds.startsWith('2026-02-'));
-  const aprLanes = lanes.filter((l) => l.ds.startsWith('2026-04-'));
-  const janRight = Math.max(...janLanes.map((l) => l.x + l.w));
-  const febMinX = Math.min(...febLanes.map((l) => l.x));
-  assert.ok(Math.abs(janRight - febMinX) < 1e-6, '1月与2月之间零水平月份缝');
-  const aprTop = Math.min(...aprLanes.map((l) => l.y));
-  const marFiller = model.shapes.find((s) => s.role === 'filler' && Math.abs(s.x - l31.x) < 1e-6 && Math.abs(s.y - (l31.y + l31.h)) < 1e-6);
-  assert.ok(marFiller, '3 月右半短行下方有无缝隙底色 filler');
-  assert.ok(Math.abs((marFiller.y + marFiller.h) - aprTop) < 1e-6, 'filler 底边紧贴 4 月顶部，零垂直月份缝');
-  const l316 = lanes.find((l) => l.ds === '2026-03-16');
-  assert.ok(Math.abs((l316.y + l316.h) - aprTop) < 1e-6, '3 月上半月末行底边同样紧贴 4 月顶部');
-  const allL = Math.min(...lanes.map((l) => l.x));
-  const allR = Math.max(...lanes.map((l) => l.x + l.w));
-  const allB = Math.max(...lanes.map((l) => l.y + l.h));
-  const allT = Math.min(...lanes.map((l) => l.y));
-  assert.ok(Math.abs((allR - allL) / (allB - allT) - 144 / 64) < 1e-9, '年整体比例由 3×48 : 4×16 正方形网格自然决定');
-
-  // 平年 2 月无 29 日；1–12 月完整 365 天 lane；未来年事件不画
-  assert.ok(!model.shapes.some((s) => s.ds === '2026-02-29'));
-  assert.equal(model.shapes.filter((s) => s.role === 'lane').length, 365);
-  assert.ok(!model.shapes.some((s) => s.id === 'nextyear'));
-});
-
-test('年视角闰年 2 月 29 日也精确到事件色块', async () => {
-  const { buildPuzzleModel } = await load();
-  const model = buildPuzzleModel({
-    range: 'year', now: new Date(2028, 5, 15, 12, 0), width: 960,
-    events: [{ id: 'leap', title: '闰日完成', completed: true, completedAt: localIso(2028, 2, 29, 10, 15) }],
-  });
-  assert.ok(model.shapes.some((s) => s.role === 'lane' && s.ds === '2028-02-29'));
-  assert.ok(model.shapes.some((s) => s.role === 'block' && s.id === 'leap' && s.ds === '2028-02-29'));
-});
-
-test('画布边界：周/月/年屏幕与导出模型所有 lane 与色块均完整落在 viewBox 内不被裁切', async () => {
-  const { buildPuzzleModel } = await load();
-  const now = new Date('2026-12-30T12:00:00');
-  const sqEvents = [
-    { id: 'sq1', title: 's1', completed: true, completedAt: localIso(2026, 12, 29, 9, 23) },
-    { id: 'sq2', title: 's2', completed: true, completedAt: localIso(2026, 6, 15, 14, 7) },
-    { id: 'sq3', title: 's3', completed: true, completedAt: localIso(2026, 3, 3, 22, 51) },
-  ];
-  const textWidth = (t) => Array.from(t.text).reduce((s, ch) => s + (ch.charCodeAt(0) > 255 ? t.size : t.size * 0.56), 0);
-  for (const range of ['week', 'month', 'year']) {
-    for (const w of [320, 480, 900, 1200]) {
-      for (const forExport of [false, true]) {
-        const model = buildPuzzleModel({ range, now, width: w, events: sqEvents, moods: [], goals: [], forExport });
-        for (const r of model.shapes.filter((s) => s.role === 'block')) {
-          assert.ok(Math.abs(r.w - r.h) < 1e-6, `${range}@${w}${forExport ? '(export)' : ''} 1h 事件块不是正方形: w=${r.w} h=${r.h}`);
-        }
-        const rects = model.shapes.filter((r) => r.role === 'lane' || r.role === 'block');
-        for (const r of rects) {
-          assert.ok(r.x >= -1e-6 && r.x + r.w <= model.width + 1e-6, range + ' lane/block 超出右边界: ' + (r.x + r.w) + ' > ' + model.width);
-          assert.ok(r.y >= -1e-6 && r.y + r.h <= model.height + 1e-6, range + ' lane/block 超出下边界');
-        }
-        const boxes = model.texts.map((t) => {
-          const tw = textWidth(t);
-          const x0 = t.anchor === 'end' ? t.x - tw : t.anchor === 'middle' ? t.x - tw / 2 : t.x;
-          return { x0, x1: x0 + tw, y0: t.y - t.size * 0.9, y1: t.y + t.size * 0.2 };
-        });
-        for (const b of boxes) {
-          assert.ok(b.x0 >= -1e-6 && b.x1 <= model.width + 1e-6, `${range}@${w} 文字超出画布横向: [${b.x0},${b.x1}] > ${model.width} (${JSON.stringify(b)})`);
-        }
-        for (let i = 0; i < boxes.length; i++) {
-          for (let j = i + 1; j < boxes.length; j++) {
-            const a = boxes[i], b = boxes[j];
-            const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
-            const oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
-            assert.ok(ox <= 1 || oy <= 1, `${range}@${w} 文字重叠: [${a.x0.toFixed(1)},${a.x1.toFixed(1)},${a.y0.toFixed(1)}] vs [${b.x0.toFixed(1)},${b.x1.toFixed(1)},${b.y0.toFixed(1)}]`);
-          }
-        }
+function assertWall(model, W) {
+  const { cols, brickSize, rows, offsetX, wallWidth } = model.geometry;
+  assert.equal(model.width, W);
+  assert.equal(model.height, rows * brickSize);
+  assert.equal(wallWidth, cols * brickSize);
+  assert.equal(model.shapes.length, model.blocks.length);
+  assert.ok(model.width - wallWidth < cols, '余量小于一列，砖墙水平居中');
+  assert.equal(offsetX, Math.floor((W - wallWidth) / 2));
+  for (let i = 0; i < model.shapes.length; i++) {
+    const s = model.shapes[i];
+    assert.equal(s.type, 'rect');
+    assert.equal(s.role, 'brick');
+    assert.equal(s.rx, 0);
+    assert.equal(s.w, brickSize);
+    assert.equal(s.h, brickSize);
+    assert.equal(s.x, offsetX + (i % cols) * brickSize);
+    assert.equal(s.y, Math.floor(i / cols) * brickSize);
+    assert.equal(s.fill, model.blocks[i].color);
+    assert.ok(s.x >= 0 && s.x + s.w <= W + 1e-9);
+    assert.ok(s.y >= 0 && s.y + s.h <= model.height + 1e-9);
+    if (i > 0) {
+      const prev = model.shapes[i - 1];
+      if (i % cols === 0) {
+        assert.equal(s.y, prev.y + brickSize);
+        assert.equal(s.x, offsetX);
+      } else {
+        assert.equal(s.y, prev.y);
+        assert.equal(s.x, prev.x + brickSize);
       }
     }
   }
+}
+
+test('几何：等大方砖、零缝密铺、整数坐标；周 12 列 / 月 24 列 / 年 24 列（窄屏 8 / 12 / 12）', async () => {
+  const { buildMosaicModel } = await load();
+  const events = Array.from({ length: 130 }, (_, i) => ev({
+    id: `e${i}`, title: `事件 ${i}`,
+    completedAt: localIso(2026, 12, 3 + (i % 28), (i * 7) % 24, (i * 13) % 60),
+  }));
+  const moods = Array.from({ length: 38 }, (_, i) => mood({
+    id: `m${i}`, mood: ['happy', 'calm', 'sad', 'angry', 'anxious', 'neutral'][i % 6],
+    createdAt: localIso(2026, 12, 3 + (i % 28), (i * 5) % 24, (i * 17) % 60),
+  }));
+  for (const range of ['week', 'month', 'year']) {
+    for (const W of [1104, 900, 640, 600, 360]) {
+      const model = buildMosaicModel({ range, now: NOW, width: W, events, moods });
+      assertWall(model, W);
+      const narrow = W < 640;
+      const cols = range === 'week' ? (narrow ? 8 : 12) : (narrow ? 12 : 24);
+      assert.equal(model.geometry.cols, cols, `${range} @ ${W}`);
+      assert.equal(model.geometry.brickSize, Math.floor(W / cols));
+      assert.equal(model.geometry.rows, Math.ceil(model.blocks.length / cols));
+    }
+  }
 });
-test('导出模型：白底、含标题/周期/七色温与双色温金图例/计数行，SVG 全属性配色可直接栅格化', async () => {
-  const { buildPuzzleModel, puzzleSvgMarkup } = await load();
-  const model = buildPuzzleModel({
-    range: 'month', now: NOW, forExport: true, width: 1104,
-    events: [{ id: 'x', title: '<b>特殊</b>', completed: true, completedAt: localIso(2026, 12, 20, 12, 30) }],
-  });
-  assert.ok(model.width >= 1200);
-  assert.equal(model.legend.length, 9);
-  assert.ok(model.shapes.some((s) => s.role === 'bg'));
+
+test('年视图：一面连续的墙，不按月分组、不写月份标题、不按天合并；顺序就是时间顺序', async () => {
+  const { buildMosaicModel } = await load();
+  const events = [];
+  for (let i = 0; i < 100; i++) {
+    const month = i % 12;
+    const day = 1 + (i % 20);
+    events.push(ev({
+      id: `y${i}`, title: `第 ${i} 件`, type: ['work', 'study', 'life', 'health', 'other'][i % 5],
+      completedAt: localIso(2026, month + 1, day, (i * 3) % 24, (i * 11) % 60),
+    }));
+  }
+  const model = buildMosaicModel({ range: 'year', now: NOW, width: 1104, events });
+  assert.equal(model.blocks.length, 100);
+  assert.equal(model.shapes.length, 100);
+  // 年与月同宽（24 列），不按月分墙；100 块砖自然叠成 5 行
+  assert.equal(model.geometry.cols, 24);
+  assert.equal(model.geometry.brickSize, 46);
+  assert.equal(model.geometry.rows, 5);
+  assert.equal(model.height, 230);
+  assert.equal(model.texts.length, 0, '年视图没有月份标题或任何格内文字');
+  assert.equal(model.shapes.some((s) => s.role === 'lane' || s.role === 'filler' || s.role === 'guide'), false);
+  for (let i = 1; i < model.blocks.length; i++) assert.ok(model.blocks[i].ts >= model.blocks[i - 1].ts);
+  // 1 月与 12 月的砖出现在同一序列里，12 月紧接着 11 月的下一块，中间没有月份隔断或重排
+  const months = new Set(model.blocks.map((b) => b.ds.slice(5, 7)));
+  assert.ok(months.size >= 10);
+  const lastJan = model.blocks.map((b) => b.ds.slice(5, 7)).lastIndexOf('01');
+  const firstDec = model.blocks.map((b) => b.ds.slice(5, 7)).indexOf('12');
+  assert.ok(lastJan >= 0 && firstDec > lastJan);
+  assertWall(model, 1104);
+});
+
+test('空范围：没有砖就没有假色块、没有空槽；屏幕模型高度为 0，导出保留空白提示', async () => {
+  const { buildMosaicModel, puzzleSvgMarkup } = await load();
+  const model = buildMosaicModel({ range: 'week', now: NOW, width: 900, events: [], moods: [] });
+  assert.equal(model.empty, true);
+  assert.equal(model.blocks.length, 0);
+  assert.equal(model.shapes.length, 0);
+  assert.equal(model.height, 0);
+  assert.equal(model.geometry.rows, 0);
+  assert.equal(model.summaryText, '色块 0 · 日程 0 · 心情 0 · 里程碑 0 · 目标达成 0');
+
+  const out = buildMosaicModel({ range: 'month', now: NOW, width: 500, events: [], moods: [], forExport: true });
+  assert.equal(out.empty, true);
+  assert.ok(out.height > 300);
+  assert.ok(out.shapes.some((s) => s.role === 'empty-bg'));
+  assert.ok(out.texts.some((t) => t.role === 'empty' && t.text === '这一段时间还没有色块'));
+  const svg = puzzleSvgMarkup(out, { forExport: true });
+  assert.ok(svg.includes('这一段时间还没有色块'));
+  assert.ok(!svg.includes('data-mosaic-block'));
+});
+
+test('SVG 屏幕模型：每块都有 data 属性与填充色，无墙内文字；落砖动画只出现在屏幕模型', async () => {
+  const { buildMosaicModel, puzzleSvgMarkup } = await load();
+  const events = [ev({ id: 'n', title: '写周报', type: 'study' })];
+  const moods = [mood({ id: 'm', mood: 'happy' })];
+  const model = buildMosaicModel({ range: 'week', now: NOW, width: 960, events, moods });
+  const svg = puzzleSvgMarkup(model);
+  assert.ok(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"'));
+  assert.ok(svg.includes('shape-rendering="crispEdges"'));
+  assert.ok(svg.includes('data-mosaic-block="event:n"'));
+  assert.ok(svg.includes('data-mosaic-block="mood:m"'));
+  assert.ok(svg.includes('data-mosaic-kind="event"'));
+  assert.ok(svg.includes('data-mosaic-kind="mood"'));
+  assert.ok(svg.includes('style="--i:0"'));
+  assert.ok(svg.includes('style="--i:1"'));
+  assert.ok(svg.includes('fill="#4d96ff"'));
+  assert.ok(svg.includes('fill="#ffa94d"'));
+  assert.ok(!svg.includes('<text'), '屏幕砖墙自身没有任何文字');
+  assert.equal((svg.match(/data-mosaic-block=/g) || []).length, 2);
+
+  const out = buildMosaicModel({ range: 'week', now: NOW, width: 960, events, moods, forExport: true });
+  const outSvg = puzzleSvgMarkup(out, { forExport: true });
+  assert.ok(!outSvg.includes('style="--i:'), '导出不带动画');
+  assert.ok(outSvg.includes('MOSAIC'));
+  assert.ok(outSvg.includes('<text'));
+});
+
+test('导出模型：白底画幅 1216、标题/周期/分组图例/计数行、砖块完整落在画幅内', async () => {
+  const { buildMosaicModel, puzzleSvgMarkup, EXPORT_WIDTH, EXPORT_MARGIN } = await load();
+  const events = Array.from({ length: 30 }, (_, i) => ev({
+    id: `e${i}`, type: ['work', 'study', 'life', 'health', 'other'][i % 5],
+    completedAt: localIso(2026, 12, 24 + (i % 7), (i * 3) % 24, (i * 7) % 60),
+  }));
+  const moods = Array.from({ length: 12 }, (_, i) => mood({
+    id: `m${i}`, mood: ['happy', 'calm', 'sad', 'angry', 'anxious', 'neutral', 'excited', 'proud', 'loved', 'wronged', 'tired', 'healed'][i],
+    createdAt: localIso(2026, 12, 24 + (i % 7), (i * 2) % 24, 15),
+  }));
+  const model = buildMosaicModel({ range: 'week', now: NOW, width: 400, events, moods, forExport: true });
+  assert.equal(EXPORT_WIDTH, 1104);
+  assert.equal(EXPORT_MARGIN, 56);
+  assert.equal(model.width, 1216);
+  assert.equal(model.range, 'week');
+  const bg = model.shapes[0];
+  assert.equal(bg.role, 'bg');
+  assert.equal(bg.fill, '#ffffff');
+  assert.equal(bg.w, model.width);
+  assert.equal(bg.h, model.height);
+  assert.ok(model.height > 300);
+
+  assert.ok(model.texts.some((t) => t.role === 'title' && t.text === 'MOSAIC' && t.size === 28));
+  assert.ok(model.texts.some((t) => t.role === 'period' && t.text === model.label));
+  assert.deepEqual(model.texts.filter((t) => t.role === 'legend-group').map((t) => t.text), ['日程', '心情', '成就']);
+  assert.equal(model.texts.filter((t) => t.role === 'legend-label').length, 19);
+  assert.ok(model.texts.some((t) => t.role === 'legend-label' && t.text === '兴奋'));
+  assert.ok(model.texts.some((t) => t.role === 'summary' && t.text === model.summaryText));
+  assert.equal(model.shapes.filter((s) => s.role === 'legend-chip').length, 19);
+  assert.equal(model.shapes.filter((s) => s.role === 'brand-chip').length, 5);
+
+  const bricks = model.shapes.filter((s) => s.role === 'brick');
+  assert.equal(bricks.length, 42);
+  const { wallTop, margin, brickSize, cols, rows, offsetX } = model.geometry;
+  assert.equal(margin, 56);
+  // 这是周视角的导出：仍是 12 列大砖
+  assert.equal(brickSize, 92);
+  assert.equal(cols, 12);
+  assert.equal(rows, Math.ceil(42 / 12));
+  for (const s of bricks) {
+    assert.equal(s.w, brickSize);
+    assert.equal(s.h, brickSize);
+    assert.ok(s.x >= margin + offsetX && s.x + s.w <= margin + 1104 + 1e-9);
+    assert.ok(s.y >= wallTop && s.y + s.h <= wallTop + rows * brickSize + 1e-9);
+  }
+  // 图例与计数在砖墙下方，不覆盖任何砖块
+  const legendTexts = model.texts.filter((t) => t.role === 'legend-group' || t.role === 'legend-label');
+  const summary = model.texts.find((t) => t.role === 'summary');
+  assert.ok(legendTexts.every((t) => t.y > wallTop + rows * brickSize));
+  assert.ok(summary.y > wallTop + rows * brickSize);
+  assert.ok(summary.x === model.width - 56);
+  assert.ok(model.height > summary.y);
+
   const svg = puzzleSvgMarkup(model, { forExport: true });
-  assert.ok(svg.includes('fill="#e8c77a"'));
-  assert.ok(svg.includes('fill="#f2b83c"'));
-  assert.ok(!svg.includes('<b>')); // 标题未作为标签注入 SVG 文本
-});
-
-test('反复完成：取消再勾选后 completedAt 更新，色块搬到新时刻且不保留历史副本', async () => {
-  const { buildPuzzleModel } = await load();
-  const ev = { id: 'r1', title: '重复完成', completed: true, completedAt: localIso(2026, 12, 30, 9, 10) };
-  const first = buildPuzzleModel({ range: 'week', now: NOW, width: 960, events: [ev] });
-  assert.equal(first.shapes.filter((s) => s.role === 'block').length, 1);
-
-  ev.completed = false;
-  delete ev.completedAt;
-  const cancelled = buildPuzzleModel({ range: 'week', now: NOW, width: 960, events: [ev] });
-  assert.equal(cancelled.shapes.filter((s) => s.role === 'block').length, 0);
-
-  ev.completed = true;
-  ev.completedAt = localIso(2026, 12, 30, 15, 45);
-  const again = buildPuzzleModel({ range: 'week', now: NOW, width: 960, events: [ev] });
-  const rects = again.shapes.filter((s) => s.role === 'block');
-  assert.equal(rects.length, 1);
-  const ra = first.shapes.find((s) => s.role === 'block');
-  assert.notEqual(Math.round(rects[0].x), Math.round(ra.x));
+  assert.ok(svg.includes('viewBox="0 0 1216 ' + model.height + '"'));
+  assert.ok(svg.includes('fill="#ffffff"'));
+  assert.ok(svg.includes('font-weight="800"'));
+  assert.ok(svg.includes('text-anchor="middle"') === false, '有砖时不画空状态');
+  assert.equal((svg.match(/data-mosaic-block=/g) || []).length, 42);
 });

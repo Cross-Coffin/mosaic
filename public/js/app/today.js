@@ -5,6 +5,7 @@ import { $, $$, api, dayDiff, emptyState, eventEndDay, eventOnDate, eventStartDa
 import { renderGoals } from './goals.js';
 import { renderMood } from './mood.js';
 import { reminderQuadBadge, reminderTlBadge } from './reminder-form.js';
+import { renderMosaicPage } from './mosaic.js';
 import { renderStats } from './stats.js';
 
 async function loadAll() {
@@ -37,6 +38,7 @@ function renderView(name) {
   else if (name === 'goals') renderGoals();
   else if (name === 'mood') renderMood();
   else if (name === 'stats') renderStats();
+  else if (name === 'mosaic') renderMosaicPage();
 }
 
 function renderToday() {
@@ -46,7 +48,7 @@ function renderToday() {
   $('#today-sub').textContent = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 · 星期${'日一二三四五六'[d.getDay()]}`;
   $('#sidebar-date').textContent = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
 
-  // 成就事件只在日历与统计拼图里出现；今日列表、象限与计数一律当作不存在
+  // 成就事件只在日历与 MOSAIC 里出现；今日列表、象限与计数一律当作不存在
   const allToday = state.events.filter((e) => !e.achievementKind && eventOnDate(e, t));
   const todayEvents = allToday.filter((e) => !isDeferredOn(e, t));
   const deferredToday = allToday.filter((e) => isDeferredOn(e, t));

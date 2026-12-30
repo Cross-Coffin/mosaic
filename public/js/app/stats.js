@@ -3,7 +3,6 @@ import { TYPE_COLOR, TYPE_LABEL } from '../shared/util.js';
 import { $, $$, api, emptyState, state, toast } from './core.js';
 import { moodEmoji, moodLabel } from './mood.js';
 import { renderHallPreview, syncHallEntryBadge } from './hall.js';
-import { renderMosaic } from './mosaic.js';
 
 function fmtHours(minutes) {
   const m = Number(minutes) || 0;
@@ -87,7 +86,6 @@ function renderStats() {
 
   renderHallPreview();
   syncHallEntryBadge();
-  renderMosaic();
 }
 
 function updateStatsRangeUI() {

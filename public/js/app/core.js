@@ -17,6 +17,7 @@ const state = {
   conflictCache: [], // 当前编辑事件与现有事件的冲突
   statsDays: 30, // 统计时间范围：7 / 30 / 90 / 0(全部)
   mosaicRange: 'week', // MOSAIC 拼图视角：week(近7天) / month(近28天) / year(当年至今)，独立滚动不持久化
+  mosaicReturnView: 'stats', // 从哪个视图点进 MOSAIC 彩蛋，「返回」就回到哪里
   trashItems: [],
 };
 
