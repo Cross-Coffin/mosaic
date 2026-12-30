@@ -242,6 +242,14 @@
               <button type="button" class="range-btn" data-mosaic-range="month" aria-pressed="false">月</button>
               <button type="button" class="range-btn" data-mosaic-range="year" aria-pressed="false">年</button>
             </div>
+            <div class="mosaic-modes" role="group" aria-label="砖墙视图">
+              <button type="button" class="range-btn is-active" data-mosaic-mode="art" aria-pressed="true">艺术墙</button>
+              <button type="button" class="range-btn" data-mosaic-mode="aligned" aria-pressed="false">日期墙</button>
+            </div>
+            <div class="mosaic-posters" role="group" aria-label="海报模板">
+              <button type="button" class="range-btn is-active" data-mosaic-poster="classic" aria-pressed="true">经典</button>
+              <button type="button" class="range-btn" data-mosaic-poster="annual" aria-pressed="false">年度海报</button>
+            </div>
             <button type="button" class="btn ghost mosaic-export-btn" id="mosaic-export">导出 PNG</button>
           </div>
         </header>
@@ -250,7 +258,7 @@
         </div>
         <div class="mosaic-foot">
           <div class="mosaic-legend" id="mosaic-legend" aria-label="日程、心情与成就图例"></div>
-          <div class="mosaic-summary" id="mosaic-summary"></div>
+          <div class="mosaic-summary"><span id="mosaic-summary"></span><span class="mosaic-hint">点击色块回到来源 · 轻触 / 键盘聚焦查看</span></div>
         </div>
       </section>
 

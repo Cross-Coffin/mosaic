@@ -75,7 +75,7 @@ test('导出：GET /api/backup 返回完整备份包，含 format / schemaVersio
   const res = await api('GET', '/backup');
   assert.equal(res.status, 200);
   assert.equal(res.data.format, 'mosaic-backup');
-  assert.equal(res.data.schemaVersion, 5);
+  assert.equal(res.data.schemaVersion, 6);
   assert.equal(typeof res.data.exportedAt, 'string');
   assert.ok(!Number.isNaN(Date.parse(res.data.exportedAt)));
   assert.deepEqual(res.data.warnings, []);
@@ -150,7 +150,7 @@ test('导入恢复：校验失败不改数据；合法备份整库替换并保�
     },
   });
   assert.equal(r.status, 200);
-  assert.equal(r.data.schemaVersion, 5);
+  assert.equal(r.data.schemaVersion, 6);
   const evs = (await api('GET', '/events')).data;
   assert.equal(evs.length, 1);
   assert.equal(evs[0].completed, false);
@@ -185,7 +185,7 @@ test('GET /api/health：返回服务身份 / 版本 / 实例 token；响应带�
   const data = await res.json();
   assert.equal(data.appId, 'mosaic');
   assert.equal(data.service, 'mosaic-local-api');
-  assert.equal(data.schemaVersion, 5);
+  assert.equal(data.schemaVersion, 6);
   assert.equal(typeof data.version, 'string');
   assert.ok(data.version.length > 0);
   assert.equal(typeof data.instanceId, 'string');

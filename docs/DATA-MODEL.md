@@ -1,6 +1,6 @@
-# Mosaic 数据模型与 API（schemaVersion 5）
+# Mosaic 数据模型与 API（schemaVersion 6）
 
-> 所有数据在本机 `data/`（打包后是 exe 旁 `data/`）。当前格式版本 **5**（v1.8.0 起；v2 自 v1.2.0 起），版本号在 `data/meta.json`。迁移与备份细节见 [DATA-SAFETY.md](DATA-SAFETY.md)。
+> 所有数据在本机 `data/`（打包后是 exe 旁 `data/`）。当前格式版本 **6**（v2.0.0 起；v2 自 v1.2.0 起），版本号在 `data/meta.json`。迁移与备份细节见 [DATA-SAFETY.md](DATA-SAFETY.md)。
 
 ## 文件
 
@@ -31,8 +31,10 @@
 | `achievementVolume` | 0–100 整数 或 `null` | `null` | 成就音效音量 |
 | `sidebarWidth` | 数字（服务端接受 180–600，前端夹取 216–360）或 `null` | `null` | 侧栏宽度 px |
 | `lastEventType` | string 或 `null` | `null` | 上次新建事件的类型 |
+| `mosaicMode` | `'art' \| 'aligned'` | `'art'` | MOSAIC 砖墙视图：`art`=纯色艺术墙（默认），`aligned`=日期对齐墙（每天/每周固定格子） |
+| `mosaicPoster` | `'classic' \| 'annual'` | `'classic'` | MOSAIC 导出海报模板：`classic`=经典海报，`annual`=年度海报 |
 
-- `PUT /api/settings` 对 `ui` 做**字段级合并 + 合法性清洗**（`sanitizeUi`）：只接受上述字段；音量超 0–100、宽度非数字、未知字段都被丢弃并保留原值；不传 `ui` 时原值保留。
+- `PUT /api/settings` 对 `ui` 做**字段级合并 + 合法性清洗**（`sanitizeUi`）：只接受上述字段；音量超 0–100、宽度非数字、视图/海报取值非法、未知字段都被丢弃并保留原值；不传 `ui` 时原值保留。
 - 前端 `saveUiPref(patch)`（`core.js`）把 patch 合并进 `state.settings.ui` 后 `PUT /settings {ui}`；成功后用返回值回填。localStorage（`mosaic.alarmVolume` / `mosaic.achievementVolume` / `mosaic.sidebarWidth` / `mosaic.lastEventType`）仍作首屏与闹钟悬浮窗的缓存，但以数据层为准：`applyPersistedUi()` / `applySavedSidebarWidth()` 在每次 `refresh()` 与启动时把服务端值同步回缓存。
 
 ## 日程 event
@@ -121,7 +123,9 @@
 | `note` | string | 随笔 |
 | `date` | `'YYYY-MM-DD'` | 日期 |
 | `time` | `'HH:mm'` | 时间 |
-| `createdAt` | ISO 字符串 | 同日多条时用于稳定排序 |
+| `createdAt` | ISO 字符串 | **记录时刻（v6 起是情绪的唯一时间锚点）**；同日多条时用于稳定排序 |
+
+- **时间锚点（v2.0.0 统一）**：情绪的 `date` / `time` 一律派生自 `createdAt`（本地日期与本地时钟），记的是「打卡/记录那一刻」，不是所回顾的那一天。`POST /moods` 写入当前时刻，`PUT /moods/:id` 只改内容与 `createdAt`，旧日期补记/导入也落在记录时刻；MOSAIC 情绪计数、情绪列表与统计按同一锚点展示，不再出现「砖墙按记录日、列表按日期」的分裂。迁移 `MIGRATIONS[6]` 会把旧记录的 `date` / `time` 回写到 `createdAt`，保证历史数据口径一致。
 
 ## 回收站 trash（v2 新增）
 
@@ -142,12 +146,13 @@
 
 ## 迁移
 
-- `SCHEMA_VERSION = 5`。`MIGRATIONS[1]`：补 `completed` / `deferredDates` / `reminderTracks` / `milestones` / `done` / `archived` / `settings.hallFeatured`。`MIGRATIONS[2]`：补 `trash: []` 与 `settings.ui`（用 `DEFAULT_UI` 补齐）。
+- `SCHEMA_VERSION = 6`。`MIGRATIONS[1]`：补 `completed` / `deferredDates` / `reminderTracks` / `milestones` / `done` / `archived` / `settings.hallFeatured`。`MIGRATIONS[2]`：补 `trash: []` 与 `settings.ui`（用 `DEFAULT_UI` 补齐）。
 - `MIGRATIONS[3]`（v3，v1.4.0 新增）：已 `completed` 但缺 `completedAt` 的普通事件按 `updatedAt → createdAt → 当前时间` 补上，已有的不覆盖；再调用纯函数 `reconcileAchievements(data.events, data.goals)` 从已达成目标 / 已完成里程碑重建全部成就记录（重复、非法派生记录被清理）。幂等，重复执行结果不变。
 - `MIGRATIONS[4]`（v4，MOSAIC 重构新增）：再补一次普通事件缺失的 `completedAt`，随后调用幂等 `reconcileAchievements(data.events, data.goals, { now })` 把全部既有成就重建为 v4 结构（`achievementRef`、`[completedAt−1h, completedAt)` 本地时段、新标题前缀、清除 `achievementRefId` 与全部 `reminder*` 字段）。
 - `MIGRATIONS[5]`（v5，v1.8.0 新增）：重复日程。旧事件（非成就记录）没有 `repeat` 时补 `repeat: null`；带 `repeat` 的主记录补齐 `completedOccurrences: []`、`skippedOccurrences: []`、`occurrenceMoves: {}`、`completedAtOccurrences: {}`、`occurrenceReminders: {}`。幂等，不复制事件。
+- `MIGRATIONS[6]`（v6，v2.0.0 新增）：统一时间锚点。逐条情绪按 `moodAnchor(m)` 取 `createdAt`（缺失时回退 `date + time` / 正午），把 `date` / `time` 回写为记录时刻，缺 `createdAt` 时补上对应的本地 ISO；并用 `DEFAULT_UI` 补齐 `settings.ui.mosaicMode` / `mosaicPoster`。幂等，不新增集合、不改事件。
 - 启动时 `runStartupMigrations()` 读 `meta.json`，`current < SCHEMA_VERSION` 时逐级执行并写盘；`meta` 版本高于程序版本时跳过迁移并进入只读保护（不写盘，非 GET/HEAD 的 `/api` 请求 503，`GET /health` 返回 `readOnly:true` 与原因）。
-- 导入备份时同样走 `migrateData`，任何声明的版本都依次执行到 v5 迁移；导入成功后路由再 `syncAchievements()` 一次，修复不一致的成就记录。
+- 导入备份时同样走 `migrateData`，任何声明的版本都依次执行到 v6 迁移；导入成功后路由再 `syncAchievements()` 一次，修复不一致的成就记录。
 - 改结构必须：`SCHEMA_VERSION + 1` → 写幂等 `MIGRATIONS[n]` → 同步 `backup.js` 的校验与 `snapshotBeforeImport` → 加测试。
 
 ## API 一览

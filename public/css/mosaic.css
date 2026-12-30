@@ -58,6 +58,8 @@
 .mosaic-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .mosaic-ranges { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: #eceef5; }
 .mosaic-ranges .range-btn { padding: 6px 15px; border-radius: 9px; }
+.mosaic-modes, .mosaic-posters { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: #eceef5; }
+.mosaic-modes .range-btn, .mosaic-posters .range-btn { padding: 6px 11px; border-radius: 9px; }
 .mosaic-export-btn { padding: 7px 14px; font-size: 12px; border-radius: 10px; white-space: nowrap; }
 .mosaic-export-btn:focus-visible { outline: 2px solid rgba(108, 92, 231, 0.55); outline-offset: 1px; }
 .mosaic-export-btn:disabled { opacity: .55; cursor: default; }
@@ -74,7 +76,8 @@
 }
 .mosaic-canvas { width: 100%; min-width: 0; }
 .mosaic-svg { display: block; width: 100%; height: auto; }
-.mosaic-svg [data-mosaic-block] { cursor: default; }
+.mosaic-svg [data-mosaic-block] { cursor: pointer; }
+.mosaic-svg [data-mosaic-block]:focus-visible { outline: 2px solid #6c5ce7; outline-offset: 1px; }
 
 .mosaic-empty { min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; color: #9aa0b4; font-size: 13px; letter-spacing: 0.06em; }
 .mosaic-empty-mark { display: inline-flex; align-items: flex-end; gap: 5px; }
@@ -91,6 +94,7 @@
 .mosaic-legend-item { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .mosaic-legend-chip { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 2px; }
 .mosaic-summary { align-self: flex-end; font-size: 11.5px; color: #9298a8; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.mosaic-hint { margin-left: 12px; color: #a8adbd; }
 
 /* 落砖：进入视图 / 切换视角时，新色块自下而上轻轻落定 */
 @keyframes mosaic-brick-in {
@@ -109,6 +113,7 @@
 .mosaic-burst-ring { position: absolute; display: block; width: 46px; height: 46px; border-radius: 12px; border: 1px solid rgba(108, 92, 231, 0.38); will-change: transform, opacity; }
 
 /* 悬停 tooltip（仅悬停出现，色块本身无文字/角标/描边） */
+/* 键盘聚焦与触屏轻触也复用同一 tooltip */
 .mosaic-tip {
   position: fixed; z-index: 1200; pointer-events: none;
   max-width: min(320px, 88vw); padding: 9px 12px; border-radius: 9px;
@@ -158,7 +163,8 @@
 @media (max-width: 720px) {
   .mosaic-top { align-items: flex-start; }
   .mosaic-title-row h1 { font-size: 30px; }
-  .mosaic-controls { width: 100%; justify-content: space-between; }
+  .mosaic-controls { width: 100%; justify-content: flex-start; gap: 8px; }
+  .mosaic-hint { display: block; margin: 4px 0 0; }
   .mosaic-stage { padding: 14px; border-radius: 18px; }
   .mosaic-foot { margin-top: 14px; }
   .mosaic-legend { gap: 8px 16px; }

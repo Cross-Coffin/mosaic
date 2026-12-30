@@ -1,8 +1,9 @@
-// Mosaic · MOSAIC 时间砖带（纯函数层：范围、砖块、配色、等大方砖密铺与 SVG；不触碰 DOM）
+// Mosaic · MOSAIC 时间砖带（纯函数层：范围、砖块、配色、两种砖墙与 SVG；不触碰 DOM）
 // 规则：一个已完成的日程 = 一块砖（按事件类型取色）；一条心情记录 = 一块砖（按心情取色）；
-// 里程碑 / 目标达成仍是金色成就砖。所有砖按发生时刻升序，逐行从左到右、从左到右换行，等大、零缝、密铺成墙。
-// 周 = 最近 7 天，月 = 最近 28 天，年 = 当年 1 月 1 日至今；年视图是一面连续的墙，不再分月。
-// 砖块自身永远没有文字、角标或描边；信息只在悬停 tooltip 与页脚图例里。
+// 里程碑 / 目标达成仍是金色成就砖。时间锚点统一为「完成 / 记录时刻」（completedAt / createdAt）。
+// 两种视图：art = 纯色艺术墙（按发生时刻等大零缝密铺）；aligned = 日期对齐墙（每天/每周固定格子，砖落对应格）。
+// 周 = 最近 7 天，月 = 最近 28 天，年 = 当年 1 月 1 日至今。
+// 砖块自身永远没有文字、角标或描边；日期刻度与说明只在格子背景、坐标文字、tooltip 与页脚图例里。
 
 export const EVENT_TYPES = [
   { key: 'work', label: '工作', color: '#6c5ce7' },
@@ -44,6 +45,10 @@ export const VIEW_COLS = {
 export const NARROW_WIDTH = 640;
 export const EXPORT_WIDTH = 1104;
 export const EXPORT_MARGIN = 56;
+export const MOSAIC_MODES = ['art', 'aligned'];
+export const MOSAIC_POSTERS = ['classic', 'annual'];
+// Canvas 上限保护：单边 12000px、总像素 6400 万；经典模板至少 3200px 宽
+export const EXPORT_LIMITS = { maxDimension: 12000, maxPixels: 64000000, baseScale: 3, minOutputWidth: 3200 };
 
 const EXPORT_FONT = '"PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif';
 const PRINT = {
@@ -55,6 +60,17 @@ const PRINT = {
   legendLabel: '#6b7086',
   emptyBg: '#f5f4f0',
   brand: ['#6c5ce7', '#ff6b6b', '#ffa94d', '#2ecc71', '#4d96ff'],
+};
+// 年度海报模板：暖纸底 + 大标题，与经典白底海报区分
+const PRINT_ANNUAL = {
+  paper: '#fbf8f2',
+  title: '#26242f',
+  sub: '#736d63',
+  muted: '#9a9388',
+  legendGroup: '#9a9388',
+  legendLabel: '#6f6a60',
+  emptyBg: '#f0ece3',
+  brand: PRINT.brand,
 };
 
 function pad2(n) { return String(n).padStart(2, '0'); }
@@ -298,6 +314,181 @@ function buildWall(info, bricks, width) {
   return { width: W, height: rows * brickSize, shapes, texts: [], cols, brickSize, rows, offsetX, wallWidth: wallW };
 }
 
+const WEEKDAYS_CN = ['日', '一', '二', '三', '四', '五', '六'];
+function shiftWeekday(wd, weekStart) { return (wd - weekStart + 7) % 7; }
+
+// 日期对齐墙：每天/每周有固定位置，砖块落在所属日期的格子里；坐标文字只在格子外/背景上，砖块自身保持纯色
+function buildAlignedWall(info, bricks, width, weekStart = 1) {
+  const W = Math.max(240, Math.round(width));
+  const narrow = W < NARROW_WIDTH;
+  const ws = weekStart === 0 ? 0 : 1;
+  const gap = info.range === 'year' ? 2 : 3;
+  const byDay = new Map();
+  for (const b of bricks) {
+    if (!byDay.has(b.ds)) byDay.set(b.ds, []);
+    byDay.get(b.ds).push(b);
+  }
+
+  const cells = [];
+  let cols = 7, rows = 0;
+  const axisLeft = info.range === 'year' ? (narrow ? 18 : 24) : (info.range === 'month' ? 26 : 0);
+  const axisTop = info.range === 'year' ? 22 : (info.range === 'month' ? 20 : 24);
+  let dayCols, brickGap, brickSize, pitch, dayLabelH = 0;
+
+  if (info.range === 'week') {
+    cols = 7; rows = 1;
+    dayCols = narrow ? 3 : 5;
+    brickGap = narrow ? 1 : 2;
+    const cellW = Math.max(dayCols, Math.floor((W - (cols - 1) * gap) / cols));
+    brickSize = Math.max(2, Math.floor((cellW - (dayCols - 1) * brickGap) / dayCols));
+    pitch = brickSize + brickGap;
+    const maxRows = Math.max(1, ...info.days.map((d) => Math.ceil((byDay.get(d.ds) || []).length / dayCols)));
+    const cellH = maxRows * pitch - brickGap;
+    for (let i = 0; i < info.days.length; i++) {
+      cells.push({ day: info.days[i], row: 0, col: i, x: i * (cellW + gap), y: axisTop, w: cellW, h: cellH, bricks: byDay.get(info.days[i].ds) || [] });
+    }
+  } else if (info.range === 'month') {
+    cols = 7;
+    const firstCol = shiftWeekday(info.days[0].weekday, ws);
+    rows = Math.ceil((firstCol + info.days.length) / 7);
+    dayCols = narrow ? 3 : 5;
+    brickGap = narrow ? 1 : 2;
+    const cellW = Math.max(dayCols, Math.floor((W - axisLeft - (cols - 1) * gap) / cols));
+    brickSize = Math.max(2, Math.floor((cellW - (dayCols - 1) * brickGap) / dayCols));
+    pitch = brickSize + brickGap;
+    dayLabelH = 13;
+    const maxRows = Math.max(1, ...info.days.map((d) => Math.ceil((byDay.get(d.ds) || []).length / dayCols)));
+    const cellH = dayLabelH + maxRows * pitch - brickGap;
+    for (let i = 0; i < info.days.length; i++) {
+      const slot = firstCol + i;
+      cells.push({
+        day: info.days[i], row: Math.floor(slot / 7), col: slot % 7,
+        x: axisLeft + (slot % 7) * (cellW + gap), y: axisTop, w: cellW, h: cellH,
+        bricks: byDay.get(info.days[i].ds) || [],
+      });
+    }
+  } else {
+    // 年：7 行星期 × 53 列周（GitHub 贡献图式），每天落在固定 (星期, 周) 格
+    const jan1 = new Date(info.year, 0, 1);
+    const firstCol = shiftWeekday(jan1.getDay(), ws);
+    dayCols = narrow ? 2 : 3;
+    brickGap = 1;
+    const lastSlot = firstCol + info.days.length - 1;
+    cols = Math.floor(lastSlot / 7) + 1;
+    rows = 7;
+    const cellW = Math.max(dayCols, Math.floor((W - axisLeft - (cols - 1) * gap) / cols));
+    brickSize = Math.max(2, Math.floor((cellW - (dayCols - 1) * brickGap) / dayCols));
+    pitch = brickSize + brickGap;
+    const maxRows = Math.max(1, ...info.days.map((d) => Math.ceil((byDay.get(d.ds) || []).length / dayCols)));
+    const cellH = maxRows * pitch - brickGap;
+    for (let i = 0; i < info.days.length; i++) {
+      const slot = firstCol + i;
+      cells.push({
+        day: info.days[i], row: slot % 7, col: Math.floor(slot / 7),
+        x: axisLeft + Math.floor(slot / 7) * (cellW + gap), y: axisTop, w: cellW, h: cellH,
+        bricks: byDay.get(info.days[i].ds) || [],
+      });
+    }
+  }
+
+  // 每行的实际高度取该行格子的最大高度（年视图按星期行、月视图按周行）
+  const rowHeights = Array.from({ length: rows }, () => 0);
+  for (const c of cells) rowHeights[c.row] = Math.max(rowHeights[c.row], c.h);
+  const rowTop = [];
+  let y = axisTop;
+  for (let r = 0; r < rows; r++) { rowTop[r] = y; y += rowHeights[r] + gap; }
+  for (const c of cells) c.y = rowTop[c.row];
+
+  const shapes = [];
+  const texts = [];
+  // 刻度：周=每列日期，月=星期列 + 周起始日期，年=月份列 + 星期行
+  if (info.range === 'week') {
+    for (const c of cells) {
+      const label = `${c.day.month}/${c.day.day} 周${WEEKDAYS_CN[c.day.weekday]}`;
+      texts.push(textShape({ x: c.x + c.w / 2, y: axisTop - 8, text: label, size: narrow ? 9 : 10, weight: c.day.isToday ? 700 : 400, fill: c.day.isToday ? '#6c5ce7' : PRINT.muted, anchor: 'middle', role: 'axis-label' }));
+    }
+  } else if (info.range === 'month') {
+    const cellW = cells.length ? cells[0].w : 0;
+    for (let col = 0; col < cols; col++) {
+      const wd = (col + ws) % 7;
+      texts.push(textShape({ x: axisLeft + col * (cellW + gap) + cellW / 2, y: axisTop - 6, text: `周${WEEKDAYS_CN[wd]}`, size: 10, fill: PRINT.muted, anchor: 'middle', role: 'axis-label' }));
+    }
+    const byRow = new Map();
+    for (const c of cells) if (!byRow.has(c.row)) byRow.set(c.row, c.day);
+    for (const [r, d] of byRow) {
+      texts.push(textShape({ x: axisLeft - 5, y: rowTop[r] + 12, text: `${d.month}/${d.day}`, size: 9, fill: PRINT.muted, anchor: 'end', role: 'axis-label' }));
+    }
+  } else {
+    const cellW = cells.length ? cells[0].w : 0;
+    const step = narrow ? 3 : 1;
+    const jan1Col = shiftWeekday(new Date(info.year, 0, 1).getDay(), ws);
+    for (let mo = 1; mo <= 12; mo += step) {
+      const idx = Math.round((new Date(info.year, mo - 1, 1) - new Date(info.year, 0, 1)) / 86400000);
+      const col = Math.floor((jan1Col + idx) / 7);
+      if (col >= cols) continue;
+      texts.push(textShape({ x: axisLeft + col * (cellW + gap), y: axisTop - 7, text: `${mo}月`, size: 9, fill: PRINT.muted, anchor: 'start', role: 'axis-label' }));
+    }
+    for (let r = 0; r < rows; r++) {
+      if (narrow && r % 2 === 1) continue;
+      texts.push(textShape({ x: axisLeft - 5, y: rowTop[r] + rowHeights[r] / 2 + 3, text: WEEKDAYS_CN[(r + ws) % 7], size: 9, fill: PRINT.muted, anchor: 'end', role: 'axis-label' }));
+    }
+  }
+
+  let index = 0;
+  for (const c of cells) {
+    shapes.push(rectShape({
+      x: c.x, y: c.y, w: c.w, h: c.h, rx: 2,
+      fill: c.bricks.length ? '#f3f3f8' : '#fafafd',
+      stroke: info.range === 'year' ? undefined : '#e8eaf2',
+      strokeWidth: 1,
+      role: 'day-cell', ds: c.day.ds,
+    }));
+    if (dayLabelH) {
+      texts.push(textShape({
+        x: c.x + 3, y: c.y + 10, text: String(c.day.day), size: 8.5,
+        weight: c.day.isToday ? 700 : 400, fill: c.day.isToday ? '#6c5ce7' : PRINT.muted,
+        anchor: 'start', role: 'axis-label',
+      }));
+    }
+    const brickY = c.y + dayLabelH;
+    for (let j = 0; j < c.bricks.length; j++) {
+      const b = c.bricks[j];
+      shapes.push({
+        type: 'rect',
+        x: c.x + (j % dayCols) * pitch,
+        y: brickY + Math.floor(j / dayCols) * pitch,
+        w: brickSize, h: brickSize, rx: 0,
+        fill: b.color, role: 'brick', id: b.id, kind: b.kind, source: b.source,
+        index: index++, ds: c.day.ds,
+      });
+    }
+  }
+
+  const height = rowTop[rows - 1] + rowHeights[rows - 1];
+  return {
+    width: W, height, shapes, texts, cols, rows, brickSize, dayCols, axisLeft, axisTop,
+    mode: 'aligned', offsetX: axisLeft, wallWidth: W - axisLeft,
+  };
+}
+
+// 导出 Canvas 尺寸保护：按上限等比缩小，避免砖数过多时超过浏览器 canvas 尺寸/像素上限
+export function computeExportCanvas(width, height, limits = EXPORT_LIMITS) {
+  const w = Math.max(1, Number(width) || 1);
+  const h = Math.max(1, Number(height) || 1);
+  const baseScale = Math.max(limits.baseScale, limits.minOutputWidth / w);
+  const scale = Math.min(baseScale, limits.maxDimension / w, limits.maxDimension / h, Math.sqrt(limits.maxPixels / (w * h)));
+  let outW = Math.max(1, Math.min(limits.maxDimension, Math.floor(w * scale)));
+  let outH = Math.max(1, Math.min(limits.maxDimension, Math.floor(h * scale)));
+  let finalScale = scale;
+  if (outW * outH > limits.maxPixels) {
+    const k = Math.sqrt(limits.maxPixels / (outW * outH));
+    outW = Math.max(1, Math.floor(outW * k));
+    outH = Math.max(1, Math.floor(outH * k));
+    finalScale *= k;
+  }
+  return { width: outW, height: outH, scale: finalScale, capped: finalScale < baseScale - 1e-6 };
+}
+
 function rectShape(attrs) { return Object.assign({ type: 'rect' }, attrs); }
 function textShape(attrs) { return Object.assign({ type: 'text' }, attrs); }
 
@@ -314,7 +505,7 @@ function approxTextWidth(str, size) {
   return w;
 }
 
-function layoutLegend(groups, margin, top, contentW) {
+function layoutLegend(groups, margin, top, contentW, theme = PRINT) {
   const shapes = [];
   const texts = [];
   const rowStep = 21;
@@ -331,11 +522,11 @@ function layoutLegend(groups, margin, top, contentW) {
     const total = labelW + 8 + items.reduce((a, it) => a + it.w, 0) + itemGap * (items.length - 1);
     if (x > margin && x + total > margin + contentW) { x = margin; row += 1; }
     const y = top + row * rowStep;
-    texts.push(textShape({ x, y, text: g.label, size: labelSize, weight: 700, fill: PRINT.legendGroup, anchor: 'start', role: 'legend-group' }));
+    texts.push(textShape({ x, y, text: g.label, size: labelSize, weight: 700, fill: theme.legendGroup, anchor: 'start', role: 'legend-group' }));
     x += labelW + 8;
     for (const it of items) {
       shapes.push(rectShape({ x, y: y - 8.5, w: chip, h: chip, rx: 2, fill: it.color, role: 'legend-chip' }));
-      texts.push(textShape({ x: x + chip + 5, y, text: it.label, size: itemSize, fill: PRINT.legendLabel, anchor: 'start', role: 'legend-label' }));
+      texts.push(textShape({ x: x + chip + 5, y, text: it.label, size: itemSize, fill: theme.legendLabel, anchor: 'start', role: 'legend-label' }));
       x += it.w + itemGap;
     }
     x += groupGap - itemGap;
@@ -343,15 +534,17 @@ function layoutLegend(groups, margin, top, contentW) {
   return { shapes, texts, rows: row + 1, height: (row + 1) * rowStep };
 }
 
-function buildExportModel(info, bricks, body, counts, summaryText, legendGroups) {
+function buildExportModel(info, bricks, body, counts, summaryText, legendGroups, { poster = 'classic', mode = 'art' } = {}) {
   const margin = EXPORT_MARGIN;
   const widthOut = body.width + margin * 2;
+  const annual = poster === 'annual';
+  const theme = annual ? PRINT_ANNUAL : PRINT;
   const top = 54;
-  const wallTop = top + 76;
-  const shapes = [rectShape({ x: 0, y: 0, w: widthOut, h: 0, rx: 0, fill: PRINT.paper, role: 'bg' })];
+  const wallTop = top + (annual ? 92 : 76);
+  const shapes = [rectShape({ x: 0, y: 0, w: widthOut, h: 0, rx: 0, fill: theme.paper, role: 'bg' })];
   const texts = [
-    textShape({ x: margin, y: top + 24, text: 'MOSAIC', size: 28, weight: 800, fill: PRINT.title, anchor: 'start', role: 'title' }),
-    textShape({ x: margin, y: top + 49, text: info.label, size: 13, fill: PRINT.sub, anchor: 'start', role: 'period' }),
+    textShape({ x: margin, y: top + (annual ? 30 : 24), text: annual ? `MOSAIC ${info.year}` : 'MOSAIC', size: annual ? 34 : 28, weight: 800, fill: theme.title, anchor: 'start', role: 'title' }),
+    textShape({ x: margin, y: top + (annual ? 54 : 49), text: annual ? `${info.label} · 时间留下的颜色` : info.label, size: 13, fill: theme.sub, anchor: 'start', role: 'period' }),
   ];
   // 右上角五色砖，与软件右上角的入口呼应
   for (let i = 0; i < PRINT.brand.length; i++) {
@@ -360,6 +553,12 @@ function buildExportModel(info, bricks, body, counts, summaryText, legendGroups)
       w: 11, h: 11, rx: 3, fill: PRINT.brand[i], role: 'brand-chip',
     }));
   }
+  if (annual) {
+    const barW = body.width / theme.brand.length;
+    for (let i = 0; i < theme.brand.length; i++) {
+      shapes.push(rectShape({ x: margin + i * barW, y: wallTop - 16, w: Math.ceil(barW), h: 3, rx: 0, fill: theme.brand[i], role: 'poster-rule' }));
+    }
+  }
 
   let wallH;
   if (bricks.length) {
@@ -367,59 +566,75 @@ function buildExportModel(info, bricks, body, counts, summaryText, legendGroups)
     for (const s of body.shapes) shapes.push(translateShape(s, margin, wallTop));
   } else {
     wallH = 200;
-    shapes.push(rectShape({ x: margin, y: wallTop, w: body.width, h: wallH, rx: 0, fill: PRINT.emptyBg, role: 'empty-bg' }));
-    texts.push(textShape({ x: margin + body.width / 2, y: wallTop + 108, text: '这一段时间还没有色块', size: 15, fill: PRINT.muted, anchor: 'middle', role: 'empty' }));
+    shapes.push(rectShape({ x: margin, y: wallTop, w: body.width, h: wallH, rx: 0, fill: theme.emptyBg, role: 'empty-bg' }));
+    texts.push(textShape({ x: margin + body.width / 2, y: wallTop + 108, text: '这一段时间还没有色块', size: 15, fill: theme.muted, anchor: 'middle', role: 'empty' }));
   }
 
   const legendTop = wallTop + wallH + 38;
-  const legend = layoutLegend(legendGroups, margin, legendTop, body.width);
+  const legend = layoutLegend(legendGroups, margin, legendTop, body.width, theme);
   shapes.push(...legend.shapes);
   texts.push(...legend.texts);
   const summaryY = legendTop + (legend.rows - 1) * 21 + 30;
-  texts.push(textShape({ x: widthOut - margin, y: summaryY, text: summaryText, size: 11.5, fill: PRINT.sub, anchor: 'end', role: 'summary' }));
+  texts.push(textShape({ x: widthOut - margin, y: summaryY, text: summaryText, size: 11.5, fill: theme.sub, anchor: 'end', role: 'summary' }));
+  if (annual) {
+    texts.push(textShape({ x: margin, y: summaryY, text: mode === 'aligned' ? '按完成 / 记录时刻落位' : '完成的日程与心情', size: 11, fill: theme.muted, anchor: 'start', role: 'poster-note' }));
+  }
   const heightOut = summaryY + margin - 14;
   shapes[0].h = heightOut;
 
   return {
     width: widthOut, height: heightOut, range: info.range, year: info.year,
-    label: info.label, fileBase: info.fileBase, ariaLabel: `MOSAIC ${info.label}：${summaryText}`,
+    label: info.label, fileBase: annual ? `${info.fileBase}-annual` : info.fileBase,
+    ariaLabel: `MOSAIC ${info.label}：${summaryText}`,
     shapes, texts, counts, summaryText, legendGroups, blocks: bricks, empty: bricks.length === 0,
+    poster: annual ? 'annual' : 'classic', mode,
     geometry: { cols: body.cols, brickSize: body.brickSize, rows: body.rows, offsetX: body.offsetX, wallWidth: body.wallWidth, wallTop, margin },
   };
 }
 
 // 统一模型：屏幕与导出 PNG 共用同一份砖块顺序、配色与几何
-export function buildMosaicModel({ range = 'week', now = new Date(), width = 960, events = [], moods = [], goals = [], forExport = false } = {}) {
+export function buildMosaicModel({ range = 'week', now = new Date(), width = 960, events = [], moods = [], goals = [], forExport = false, mode = 'art', poster = 'classic', weekStart = 1 } = {}) {
   const info = makeMosaicRange(range, now);
   const bricks = collectMosaicBricks({ events, moods, goals, rangeInfo: info });
   const counts = countBricks(bricks);
   const summaryText = `色块 ${counts.total} · 日程 ${counts.events} · 心情 ${counts.moods} · 里程碑 ${counts.milestone} · 目标达成 ${counts.goal}`;
   const legendGroups = buildLegendGroups();
   const bodyW = forExport ? EXPORT_WIDTH : Math.max(240, Math.round(width || 960));
-  const body = buildWall(info, bricks, bodyW);
+  const aligned = MOSAIC_MODES.includes(mode) && mode === 'aligned';
+  const body = aligned ? buildAlignedWall(info, bricks, bodyW, weekStart) : buildWall(info, bricks, bodyW);
 
-  if (forExport) return buildExportModel(info, bricks, body, counts, summaryText, legendGroups);
+  if (forExport) return buildExportModel(info, bricks, body, counts, summaryText, legendGroups, { poster, mode: aligned ? 'aligned' : 'art' });
 
   return {
     width: body.width, height: body.height, range: info.range, year: info.year,
     label: info.label, fileBase: info.fileBase, ariaLabel: `MOSAIC ${info.label}：${summaryText}`,
     shapes: body.shapes, texts: body.texts, counts, summaryText, legendGroups, blocks: bricks,
-    empty: bricks.length === 0,
+    empty: bricks.length === 0, mode: aligned ? 'aligned' : 'art',
     geometry: { cols: body.cols, brickSize: body.brickSize, rows: body.rows, offsetX: body.offsetX, wallWidth: body.wallWidth },
   };
 }
 
 export function puzzleSvgMarkup(model, { forExport = false } = {}) {
   const parts = [];
+  const brickMap = (!forExport && Array.isArray(model.blocks))
+    ? new Map(model.blocks.map((b) => [b.id, b])) : null;
   parts.push(`<svg xmlns="http://www.w3.org/2000/svg" class="mosaic-svg" viewBox="0 0 ${model.width} ${model.height}" width="${model.width}" height="${model.height}" shape-rendering="crispEdges" font-family='${EXPORT_FONT}' role="img" aria-label="${escapeXml(model.ariaLabel)}">`);
   for (const s of model.shapes) {
     if (s.type === 'rect') {
       const rxAttr = s.rx ? ` rx="${s.rx}"` : '';
+      const strokeAttr = s.stroke ? ` stroke="${s.stroke}" stroke-width="${s.strokeWidth || 1}"` : '';
       const brickAttrs = s.role === 'brick'
         ? ` data-mosaic-block="${escapeXml(s.id)}" data-mosaic-kind="${escapeXml(s.kind)}"`
         : '';
+      const cellAttr = s.role === 'day-cell' && s.ds ? ` data-mosaic-cell="${escapeXml(s.ds)}"` : '';
       const animAttr = (!forExport && s.role === 'brick') ? ` style="--i:${Math.min(s.index || 0, 24)}"` : '';
-      parts.push(`<rect x="${round3(s.x)}" y="${round3(s.y)}" width="${round3(s.w)}" height="${round3(s.h)}"${rxAttr} fill="${s.fill}"${brickAttrs}${animAttr}></rect>`);
+      let a11yAttrs = '';
+      if (!forExport && s.role === 'brick') {
+        const b = brickMap && brickMap.get(s.id);
+        const label = b ? brickTooltipLines(b).join('，') : '色块';
+        a11yAttrs = ` class="mosaic-brick" role="button" tabindex="0" aria-label="${escapeXml(label)}" data-mosaic-source="${escapeXml(b ? b.source : '')}" data-mosaic-source-id="${escapeXml(b ? b.sourceId : '')}" data-mosaic-ds="${escapeXml(s.ds || (b && b.ds) || '')}"`;
+      }
+      parts.push(`<rect x="${round3(s.x)}" y="${round3(s.y)}" width="${round3(s.w)}" height="${round3(s.h)}"${rxAttr} fill="${s.fill}"${strokeAttr}${brickAttrs}${cellAttr}${animAttr}${a11yAttrs}></rect>`);
     } else if (s.type === 'line') {
       parts.push(`<line x1="${round3(s.x1)}" x2="${round3(s.x2)}" y1="${round3(s.y1)}" y2="${round3(s.y2)}" stroke="${s.stroke}" stroke-width="${s.strokeWidth || 1}"></line>`);
     }
@@ -427,7 +642,8 @@ export function puzzleSvgMarkup(model, { forExport = false } = {}) {
   for (const t of model.texts) {
     const wAttr = t.weight && t.weight !== 400 ? ` font-weight="${t.weight}"` : '';
     const haloAttr = t.halo ? ` stroke="${PRINT.paper}" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round"` : '';
-    parts.push(`<text x="${round3(t.x)}" y="${round3(t.y)}" font-size="${t.size}" fill="${t.fill}" text-anchor="${t.anchor || 'start'}"${wAttr}${haloAttr} style="pointer-events:none;user-select:none">${escapeXml(t.text)}</text>`);
+    const axisAttr = t.role === 'axis-label' ? ' data-mosaic-axis="1"' : '';
+    parts.push(`<text x="${round3(t.x)}" y="${round3(t.y)}" font-size="${t.size}" fill="${t.fill}" text-anchor="${t.anchor || 'start'}"${wAttr}${haloAttr}${axisAttr} style="pointer-events:none;user-select:none">${escapeXml(t.text)}</text>`);
   }
   parts.push('</svg>');
   return parts.join('');

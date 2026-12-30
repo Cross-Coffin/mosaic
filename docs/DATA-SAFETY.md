@@ -1,6 +1,6 @@
-# Mosaic 数据安全说明（v1.7.0）
+# Mosaic 数据安全说明（v2.0.0）
 
-Mosaic 的数据都在本机 `data/`（打包后是 exe 旁的 `data/`）。本文说明 v1.1.0 起数据层怎么防止「写坏 / 写丢 / 被空数据覆盖」，以及出问题时怎么恢复；v1.2.0 起新增回收站（`trash.json`）；v1.4.0 起新增事件完成时间 `completedAt` 与自动派生的只读成就记录；当前数据格式为 schemaVersion 4（成就改用 `achievementRef`、`[completedAt−1h, completedAt)` 时段且不带提醒字段）；v1.7.0 起对高版本数据进入只读保护，并在主视图顶部显示数据健康横幅。
+Mosaic 的数据都在本机 `data/`（打包后是 exe 旁的 `data/`）。本文说明 v1.1.0 起数据层怎么防止「写坏 / 写丢 / 被空数据覆盖」，以及出问题时怎么恢复；v1.2.0 起新增回收站（`trash.json`）；v1.4.0 起新增事件完成时间 `completedAt` 与自动派生的只读成就记录；v1.8.0 起支持重复日程（schema v5）；v2.0.0 起统一情绪时间锚点为 `createdAt`（记录时刻，schema v6）；v1.7.0 起对高版本数据进入只读保护，并在主视图顶部显示数据健康横幅。
 
 ## 目录里有什么
 
@@ -12,7 +12,7 @@ Mosaic 的数据都在本机 `data/`（打包后是 exe 旁的 `data/`）。本�
 | `backups/pre-import-<时间戳>.json` | 每次「导入恢复」前对当前全部数据的完整快照，保留最近 10 份 |
 | `<name>.json.corrupt-<时间戳>` | 解析失败或结构不符（数组期望却读到对象 / null，或反之）时被隔离保留的坏文件（永不删除，供人工抢救） |
 | `<name>.json.locked` | 隔离后的持久锁定标记：有这个标记就拒绝写这个资源 |
-| `meta.json` | 数据格式版本 `schemaVersion`（当前 4）与更新时间 |
+| `meta.json` | 数据格式版本 `schemaVersion`（当前 6）与更新时间 |
 
 ## 写入流程
 
@@ -47,7 +47,7 @@ Mosaic 的数据都在本机 `data/`（打包后是 exe 旁的 `data/`）。本�
 - **导出全部数据**：调用 `GET /api/backup`，浏览器下载 `mosaic-backup-<YYYYMMDD-HHmm>.json`。内容为 `{ format: 'mosaic-backup', app, schemaVersion, exportedAt, warnings, data: { events, goals, moods, settings, trash } }`。若当前有被隔离的资源，`warnings` 会带上原因。
 - **导入恢复**：选择备份文件 → 界面显示「日程 N · 目标 N · 情绪 N」摘要与「取消 / 确认恢复」→ 确认后调用 `POST /api/backup`：
   - 校验 `format`、`schemaVersion`（高于当前程序支持版本直接 400 拒绝）、四类数据存在、每条记录的基本字段（事件 id/title/start/end；目标 id/title/milestones；情绪 id/date/mood；回收站条目为合法对象）。事件还可带 `completedAt`（字符串）与成就字段：`achievementKind` 只允许 `'milestone'` / `'goal'`，且须带非空 `achievementRef`（兼容 v3 旧备份的非空 `achievementRefId`）；`completedAt` 若为字符串必须是合法日期。成就记录若混进回收站，恢复接口直接 400 拒绝。
-  - 校验通过 → 先把当前全部数据存一份 `backups/pre-import-*.json` 快照 → 清锁定标记 → 整库替换（走 `migrateData` 升级到 v4）→ 五个文件落盘 → 写 `meta.json` → `syncAchievements()` 对账修复成就记录 → 前端 `refresh()` 重读并关闭设置浮层。旧备份没有 `trash` 时补 `[]`；旧备份没有 `completedAt` 或仍是 v3 成就字段时由 v3/v4 迁移和导入后对账自动补齐（整库替换语义不变）。
+  - 校验通过 → 先把当前全部数据存一份 `backups/pre-import-*.json` 快照 → 清锁定标记 → 整库替换（走 `migrateData` 升级到 v6）→ 五个文件落盘 → 写 `meta.json` → `syncAchievements()` 对账修复成就记录 → 前端 `refresh()` 重读并关闭设置浮层。旧备份没有 `trash` 时补 `[]`；旧备份没有 `completedAt` 或仍是 v3 成就字段时由 v3/v4 迁移和导入后对账自动补齐；旧情绪记录由 v6 迁移统一为「记录时刻」锚点（整库替换语义不变）。
   - 任何一步失败：内存与文件尽力回滚到导入前，错误信息里给出快照文件名。
 - 导入是**整库替换**（不是合并）：备份里没有的数据会被清掉，这正是「恢复到某天」的语义。
 
@@ -60,6 +60,8 @@ Mosaic 的数据都在本机 `data/`（打包后是 exe 旁的 `data/`）。本�
 - v2 迁移：补 `trash: []`；把 `settings.ui` 用 `DEFAULT_UI`（`alarmVolume` / `achievementVolume` / `sidebarWidth` / `lastEventType` 均为 `null`）补齐，旧的 `localStorage` 偏好由前端在首屏读到服务端 `null` 时继续沿用。
 - v3 迁移：给已 `completed` 但没有 `completedAt` 的事件按 `updatedAt → createdAt → 当前时间` 补上完成时间（已有的不动、未完成的不补）；再用 [achievements.js](../server/achievements.js) 的纯函数对账从已达成目标 / 已完成里程碑重建只读成就记录（重复或非法的派生记录被清理）。
 - v4 迁移：兜底补齐普通事件缺失的 `completedAt`，再执行一次幂等对账，把成就事件统一改写为 `achievementRef`（`ms:<gid>:<mid>` / `goal:<gid>`）、`[completedAt−1h, completedAt)` 时段、`allDay:false`、标题 `完成里程碑 · …` / `达成目标 · …`，并删除旧 `achievementRefId` 与所有 `reminder*` 字段。迁移与对账都幂等，重复启动 / 导入不会让成就翻倍。成就记录存在 `events.json` 里，跟随事件的 `.bak`、日备份、快照与备份包一起保护，没有新增数据文件。
+- v5 迁移（v1.8.0）：旧事件补 `repeat: null`，重复主记录补齐 `completedOccurrences` / `skippedOccurrences` / `occurrenceMoves` / `completedAtOccurrences` / `occurrenceReminders` 状态容器，不复制事件。
+- v6 迁移（v2.0.0）：统一情绪时间锚点。对每条情绪以 `moodAnchor(m)` 取 `createdAt`（缺失时回退 `date + time` / 正午），将 `date` / `time` 回写为记录时刻，并补齐缺失的 `createdAt`；同时用 `DEFAULT_UI` 补齐 `settings.ui.mosaicMode`（`art`）与 `mosaicPoster`（`classic`）。幂等，不新增集合、不改事件。
 - 迁移落盘前同样会生成 `.bak` 与当日 `backups/` 备份，原始旧文件不会被直接丢掉。
 
 ## 回收站（v1.2.0）

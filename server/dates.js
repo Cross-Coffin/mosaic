@@ -16,12 +16,56 @@ function localTimeStr(d = new Date()) {
   return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
 
+// 本地 "YYYY-MM-DD"
+function localDateStr(d = new Date()) {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
 // 从 ISO 时间戳取本地 "HH:mm"（兼容旧数据无 time 字段）
 function timeFromIso(iso) {
   if (!iso) return '00:00';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '00:00';
   return localTimeStr(d);
+}
+
+// 统一时间锚点：日程 = 完成时刻 completedAt；心情 = 记录时刻 createdAt。
+// 旧数据或导入数据缺 createdAt 时，回退由 date + time 推算，保留原有语义。
+function moodMoment(m) {
+  if (!m || typeof m !== 'object') return null;
+  if (m.createdAt) {
+    const d = new Date(m.createdAt);
+    if (!Number.isNaN(d.getTime())) return d;
+  }
+  if (isValidDateStr(m.date)) {
+    const [y, mo, da] = m.date.split('-').map(Number);
+    const time = isValidTimeStr(m.time) ? m.time : '12:00';
+    const [h, mi] = time.split(':').map(Number);
+    const d = new Date(y, mo - 1, da, h, mi, 0, 0);
+    if (!Number.isNaN(d.getTime())) return d;
+  }
+  return null;
+}
+
+// 心情规范锚点：date/time 一律以 createdAt（记录时刻）为准，缺省回退 date + time
+function moodAnchor(m) {
+  const d = moodMoment(m);
+  if (d) return { date: localDateStr(d), time: localTimeStr(d) };
+  return {
+    date: isValidDateStr(m && m.date) ? m.date : todayStr(),
+    time: isValidTimeStr(m && m.time) ? m.time : '12:00',
+  };
+}
+
+// 事件锚点：完成时刻优先，回退更新/创建时刻
+function eventMoment(ev) {
+  if (!ev || typeof ev !== 'object') return null;
+  for (const key of ['completedAt', 'updatedAt', 'createdAt']) {
+    if (!ev[key]) continue;
+    const d = new Date(ev[key]);
+    if (!Number.isNaN(d.getTime())) return d;
+  }
+  return null;
 }
 
 // 距今 (days-1) 天的日期串（days=1 即今天），用于「近 N 天」过滤
@@ -34,10 +78,9 @@ function dateStrDaysAgo(days) {
 // 情绪按日期 → 时间 → 创建时间升序（一天多条稳定排序），返回新数组
 function sortMoods(list) {
   return [...list].sort((a, b) => {
-    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-    const ta = a.time || timeFromIso(a.createdAt);
-    const tb = b.time || timeFromIso(b.createdAt);
-    if (ta !== tb) return ta < tb ? -1 : 1;
+    const aa = moodAnchor(a), bb = moodAnchor(b);
+    if (aa.date !== bb.date) return aa.date < bb.date ? -1 : 1;
+    if (aa.time !== bb.time) return aa.time < bb.time ? -1 : 1;
     return String(a.createdAt || '') < String(b.createdAt || '') ? -1 : 1;
   });
 }
@@ -137,7 +180,7 @@ function isDeferredOnDate(ev, ds) {
 }
 
 module.exports = {
-  pad2, todayStr, localTimeStr, timeFromIso, dateStrDaysAgo, sortMoods,
+  pad2, todayStr, localDateStr, localTimeStr, timeFromIso, moodMoment, moodAnchor, eventMoment, dateStrDaysAgo, sortMoods,
   EVENT_TYPES, MOOD_IDS, EXTRA_MOOD_IDS, LIMITS,
   isValidDateStr, isValidTimeStr, parseLocalDateTime,
   validateEventBody, isValidEventBody, validateMoodBody,

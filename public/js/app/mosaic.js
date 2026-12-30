@@ -1,7 +1,10 @@
-// Mosaic · MOSAIC 时间砖带（薄控制层：DOM 渲染、周/月/年切换、悬停 tooltip、导出 PNG、入口彩蛋特效；规则在 puzzle.js）
+// Mosaic · MOSAIC 时间砖带（薄控制层：视图/海报切换、点击跳来源、键盘与触屏提示、导出 PNG、入口彩蛋；规则在 puzzle.js）
 import { escapeHtml } from '../shared/util.js';
-import { $, $$, state, toast } from './core.js';
-import { brickTooltipLines, buildMosaicModel, puzzleSvgMarkup } from './puzzle.js';
+import { $, $$, eventOnDate, occurrenceMasterId, saveUiPref, state, toast, todayStr } from './core.js';
+import { openEventModal } from './event-modal.js';
+import { openGoalModal, openMilestoneModal } from './goal-modal.js';
+import { openMoodDetail } from './mood.js';
+import { brickTooltipLines, buildMosaicModel, computeExportCanvas, puzzleSvgMarkup } from './puzzle.js';
 
 let mosaicBound = false;
 let mosaicEntryBound = false;
@@ -9,6 +12,7 @@ let lastRenderWidth = 0;
 let resizeTimer = 0;
 let tipEl = null;
 let blockMap = new Map();
+let navigateFn = null;
 
 const BURST_COLORS = ['#6c5ce7', '#ff6b6b', '#ffa94d', '#2ecc71', '#4d96ff', '#e8c77a', '#f2b83c', '#ffa94d'];
 
@@ -25,6 +29,9 @@ function currentModel(forExport = false) {
     moods: state.moods,
     goals: state.goals,
     forExport,
+    mode: state.mosaicMode,
+    poster: state.mosaicPoster,
+    weekStart: state.settings && state.settings.weekStart === 0 ? 0 : 1,
   });
 }
 
@@ -41,6 +48,12 @@ function ensureTip() {
 
 function hideTip() {
   if (tipEl) tipEl.hidden = true;
+}
+
+function showTipForElement(id, el) {
+  if (!el || !el.getBoundingClientRect) return;
+  const r = el.getBoundingClientRect();
+  showTipFor(id, r.left + r.width / 2, r.top);
 }
 
 function showTipFor(id, clientX, clientY) {
@@ -69,19 +82,98 @@ function positionTip(clientX, clientY) {
 }
 
 function bindTooltip(canvas) {
+  let lastPointerType = 'mouse';
+  let touchTipId = null;
+  let touchFirstTap = false;
+
+  canvas.addEventListener('pointerdown', (e) => {
+    lastPointerType = e.pointerType || 'mouse';
+    if (lastPointerType !== 'touch') return;
+    const target = e.target && e.target.closest ? e.target.closest('[data-mosaic-block]') : null;
+    if (!target) { touchTipId = null; hideTip(); return; }
+    const id = target.dataset.mosaicBlock;
+    touchFirstTap = touchTipId !== id;
+    touchTipId = id;
+    showTipForElement(id, target);
+  });
   canvas.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return;
     const target = e.target && e.target.closest ? e.target.closest('[data-mosaic-block]') : null;
     if (!target || !canvas.contains(target)) { hideTip(); return; }
     showTipFor(target.dataset.mosaicBlock, e.clientX, e.clientY);
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
     const target = e.target && e.target.closest ? e.target.closest('[data-mosaic-block]') : null;
     if (!target) { hideTip(); return; }
     if (tipEl && tipEl.hidden) showTipFor(target.dataset.mosaicBlock, e.clientX, e.clientY);
     else positionTip(e.clientX, e.clientY);
   });
   canvas.addEventListener('pointerleave', hideTip);
+  canvas.addEventListener('focusin', (e) => {
+    const target = e.target && e.target.closest ? e.target.closest('[data-mosaic-block]') : null;
+    if (target && canvas.contains(target)) showTipForElement(target.dataset.mosaicBlock, target);
+  });
+  canvas.addEventListener('focusout', hideTip);
+  canvas.addEventListener('keydown', (e) => {
+    const target = e.target && e.target.closest ? e.target.closest('[data-mosaic-block]') : null;
+    if ((e.key === 'Enter' || e.key === ' ') && target) {
+      e.preventDefault();
+      openSource(target.dataset.mosaicBlock);
+      return;
+    }
+    if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const all = Array.from(canvas.querySelectorAll('[data-mosaic-block]'));
+    if (!all.length) return;
+    e.preventDefault();
+    const idx = all.indexOf(target);
+    let next = idx;
+    if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = all.length - 1;
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = idx < 0 ? 0 : Math.min(all.length - 1, idx + 1);
+    else next = idx < 0 ? all.length - 1 : Math.max(0, idx - 1);
+    all[next].focus();
+  });
+  canvas.addEventListener('click', (e) => {
+    const target = e.target && e.target.closest ? e.target.closest('[data-mosaic-block]') : null;
+    if (!target) { touchTipId = null; hideTip(); return; }
+    const id = target.dataset.mosaicBlock;
+    if (lastPointerType === 'touch') {
+      lastPointerType = 'mouse';
+      if (touchFirstTap) return; // 触屏第一次轻触先看 tooltip，再轻触同一块才跳回来源
+      touchTipId = null;
+      openSource(id);
+      return;
+    }
+    openSource(id);
+  });
   window.addEventListener('scroll', hideTip, true);
+}
+
+// 砖块跳回来源：心情 → 情绪详情；里程碑 / 目标 → 目标弹窗；日程 → 今日 / 日历中的该条事件
+function openSource(id) {
+  const b = blockMap.get(String(id));
+  if (!b || !navigateFn) return;
+  hideTip();
+  if (b.source === 'mood') {
+    navigateFn('mood');
+    openMoodDetail(b.sourceId);
+    return;
+  }
+  if (b.kind === 'milestone' || b.kind === 'goal') {
+    const parts = String(b.achievementRef || '').split(':');
+    const gid = parts[1];
+    if (!gid || !state.goals.some((g) => g.id === gid)) { toast('来源已不存在'); return; }
+    navigateFn('goals');
+    if (b.kind === 'milestone' && parts[0] === 'ms' && parts[2]) openMilestoneModal(gid, parts[2]);
+    else openGoalModal(gid);
+    return;
+  }
+  const ev = state.events.find((e) => e.id === b.sourceId)
+    || state.series.find((s) => s.id === b.sourceId || s.id === occurrenceMasterId(b.sourceId));
+  if (!ev) { toast('来源已不存在'); return; }
+  navigateFn(eventOnDate(ev, todayStr()) ? 'today' : 'calendar');
+  openEventModal(null, ev.id);
 }
 
 function loadImage(url) {
@@ -123,18 +215,18 @@ async function exportMosaicPng() {
     const svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(svgBlob);
     try {
-      const img = await loadImage(url);
-      const scale = Math.max(3, 3200 / model.width); // 输出宽度至少 3200px
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(model.width * scale);
-      canvas.height = Math.round(model.height * scale);
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const png = await canvasToBlob(canvas, 'image/png');
-      downloadBlob(png, `${model.fileBase}.png`);
-      toast('已导出 PNG');
+    const img = await loadImage(url);
+    const size = computeExportCanvas(model.width, model.height);
+    const canvas = document.createElement('canvas');
+    canvas.width = size.width;
+    canvas.height = size.height;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = model.poster === 'annual' ? '#fbf8f2' : '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, size.width, size.height);
+    const png = await canvasToBlob(canvas, 'image/png');
+    downloadBlob(png, `${model.fileBase}.png`);
+    toast(size.capped ? '已按尺寸上限导出 PNG' : '已导出 PNG');
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -172,6 +264,16 @@ function renderMosaic() {
     b.classList.toggle('is-active', active);
     b.setAttribute('aria-pressed', active ? 'true' : 'false');
   });
+  $$('[data-mosaic-mode]').forEach((b) => {
+    const active = b.dataset.mosaicMode === state.mosaicMode;
+    b.classList.toggle('is-active', active);
+    b.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+  $$('[data-mosaic-poster]').forEach((b) => {
+    const active = b.dataset.mosaicPoster === state.mosaicPoster;
+    b.classList.toggle('is-active', active);
+    b.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
   const periodEl = $('#mosaic-period');
   if (periodEl) periodEl.textContent = model.label;
   renderLegend(model.legendGroups);
@@ -190,6 +292,20 @@ function renderMosaicPage() {
 function setMosaicRange(range) {
   if (!['week', 'month', 'year'].includes(range)) return;
   state.mosaicRange = range;
+  renderMosaic();
+}
+
+function setMosaicMode(mode) {
+  if (mode !== 'art' && mode !== 'aligned') return;
+  state.mosaicMode = mode;
+  saveUiPref({ mosaicMode: mode });
+  renderMosaic();
+}
+
+function setMosaicPoster(poster) {
+  if (poster !== 'classic' && poster !== 'annual') return;
+  state.mosaicPoster = poster;
+  saveUiPref({ mosaicPoster: poster });
   renderMosaic();
 }
 
@@ -257,6 +373,7 @@ export function playMosaicBurst(trigger) {
 export function initMosaicEntry(navigate) {
   if (mosaicEntryBound) return;
   mosaicEntryBound = true;
+  navigateFn = navigate;
   const enter = (trigger) => {
     playMosaicBurst(trigger);
     if (state.currentView === 'mosaic') { replayMosaicTiles(); return; }
@@ -281,6 +398,8 @@ function initMosaic() {
   const canvas = $('#mosaic-canvas');
   if (!canvas) return;
   $$('[data-mosaic-range]').forEach((b) => b.addEventListener('click', () => setMosaicRange(b.dataset.mosaicRange)));
+  $$('[data-mosaic-mode]').forEach((b) => b.addEventListener('click', () => setMosaicMode(b.dataset.mosaicMode)));
+  $$('[data-mosaic-poster]').forEach((b) => b.addEventListener('click', () => setMosaicPoster(b.dataset.mosaicPoster)));
   const exp = $('#mosaic-export');
   if (exp) exp.addEventListener('click', exportMosaicPng);
   bindTooltip(canvas);
