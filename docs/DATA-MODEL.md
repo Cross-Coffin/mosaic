@@ -35,7 +35,7 @@
 | `mosaicPoster` | `'classic' \| 'annual'` | `'classic'` | MOSAIC 导出海报模板：`classic`=经典海报，`annual`=年度海报 |
 
 - `PUT /api/settings` 对 `ui` 做**字段级合并 + 合法性清洗**（`sanitizeUi`）：只接受上述字段；音量超 0–100、宽度非数字、视图/海报取值非法、未知字段都被丢弃并保留原值；不传 `ui` 时原值保留。
-- 前端 `saveUiPref(patch)`（`core.js`）把 patch 合并进 `state.settings.ui` 后 `PUT /settings {ui}`；成功后用返回值回填。localStorage（`mosaic.alarmVolume` / `mosaic.achievementVolume` / `mosaic.sidebarWidth` / `mosaic.lastEventType`）仍作首屏与闹钟悬浮窗的缓存，但以数据层为准：`applyPersistedUi()` / `applySavedSidebarWidth()` 在每次 `refresh()` 与启动时把服务端值同步回缓存。
+- 前端 `saveUiPref(patch)`（`core.js`）把 patch 合并进 `state.settings.ui` 后 `PUT /settings {ui}`；成功后用返回值回填。localStorage（`mosaic.alarmVolume` / `mosaic.achievementVolume` / `mosaic.sidebarWidth` / `mosaic.lastEventType`）仍作首屏与闹钟悬浮窗的缓存，但以数据层为准：`applyPersistedUi()` / `applySavedSidebarWidth()` 在每次 `refresh()` 与启动时把服务端值同步回缓存。音量滑块拖动期间 `syncSettingsUI()` 以 localStorage 的实时值为准（否则会被数据层旧值弹回），松手 `change` 才经 `saveUiPref()` 提交到数据层。
 
 ## 日程 event
 

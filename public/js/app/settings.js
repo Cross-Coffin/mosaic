@@ -35,8 +35,8 @@ function syncSettingsUI() {
   for (const item of SETTINGS_VOLUMES) {
     const input = $(item.input);
     if (!input) continue;
-    const pref = prefPct(state.settings && state.settings.ui, volumePrefKey(item.kind));
-    const pct = pref !== null ? pref : readVolumePct(item.key);
+    // 拖动过程以 localStorage 的实时值为准；数据层偏好只在 applyPersistedUi（启动 / 导入恢复）时写入缓存
+    const pct = readVolumePct(item.key);
     input.value = String(pct);
     input.style.setProperty('--vol-fill', pct + '%');
     input.setAttribute('aria-valuetext', pct + '%');
