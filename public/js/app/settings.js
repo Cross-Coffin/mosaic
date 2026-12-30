@@ -38,7 +38,7 @@ function syncSettingsUI() {
     // 拖动过程以 localStorage 的实时值为准；数据层偏好只在 applyPersistedUi（启动 / 导入恢复）时写入缓存
     const pct = readVolumePct(item.key);
     input.value = String(pct);
-    input.style.setProperty('--vol-fill', pct + '%');
+    input.style.setProperty('--vol-pct', String(pct));
     input.setAttribute('aria-valuetext', pct + '%');
     const out = $(item.value);
     if (out) out.textContent = pct + '%';
