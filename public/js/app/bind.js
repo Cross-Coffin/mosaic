@@ -10,6 +10,7 @@ import { addMsBuilderRow, closeDeleteConfirmModal, confirmPendingDelete, deleteE
 import { closeGoalAchieveModal, confirmGoalAchieve, openGoalAchieveModal } from './goals.js';
 import { archiveGoal, closeHallModal, hallFocusables, hallState, openHallModal, resetHallPickDefault, restoreGoalFromHall, setHallPicking, showHallListView, toggleHallPick } from './hall.js';
 import { closeMoodDetail, extraMood, openMoodDetail, renderMoodPicker } from './mood.js';
+import { closeMosaicDetail, visibleMosaicDetail } from './mosaic-detail.js';
 import { initMosaic, initMosaicEntry } from './mosaic.js';
 import { closeMosaicSelects } from './select.js';
 import { applyPersistedUi, chooseImportFile, closeSettingsModal, confirmImportData, exportAllData, onImportFileChosen, onVolumeCommit, onVolumeInput, openSettingsModal, resetImportConfirm } from './settings.js';
@@ -36,9 +37,13 @@ function bind() {
   $('#btn-add-goal').addEventListener('click', () => openGoalModal());
 
   // 弹窗关闭
-  $$('[data-close]').forEach((b) => b.addEventListener('click', () => closeModal(b.dataset.close)));
+  $$('[data-close]').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.close === 'mosaic-detail') closeMosaicDetail(true);
+    else closeModal(b.dataset.close);
+  }));
   $$('.modal-backdrop').forEach((b) => b.addEventListener('click', (e) => {
     if (e.target !== b) return;
+    if (b.id === 'mosaic-detail') { closeMosaicDetail(true); return; }
     if (b.id === 'delete-confirm-modal') { closeDeleteConfirmModal(true); return; }
     if (b.id === 'goal-achieve-modal') { closeGoalAchieveModal(true); return; }
     if (b.id === 'settings-modal') { closeSettingsModal(true); return; }
@@ -180,6 +185,7 @@ function bind() {
 
   // 删除当前打开的情绪记录
   $('#mood-detail-del').addEventListener('click', async () => {
+    if ($('#mood-detail-card').classList.contains('is-readonly')) return;
     const id = $('#mood-detail-card').dataset.id;
     if (!id) return;
     try {
@@ -270,6 +276,8 @@ function bind() {
       focusables = [$('#search-input'), $('#search-close'), ...$$('#search-results .search-item')].filter(Boolean);
     } else if (!$('#trash-modal').hidden) {
       focusables = $$('#trash-modal button').filter((el) => !el.disabled && el.offsetParent !== null);
+    } else if (visibleMosaicDetail()) {
+      focusables = $$('#mosaic-detail button').filter((el) => !el.disabled && el.offsetParent !== null);
     } else if (!$('#event-modal').hidden || !$('#goal-modal').hidden || !$('#milestone-modal').hidden) {
       const openId = !$('#event-modal').hidden ? 'event-modal' : (!$('#goal-modal').hidden ? 'goal-modal' : 'milestone-modal');
       focusables = $$(`#${openId} button, #${openId} input, #${openId} select, #${openId} textarea, #${openId} [tabindex]`)
@@ -300,10 +308,11 @@ function bind() {
     if (!$('#settings-modal').hidden) { e.preventDefault(); closeSettingsModal(true); return; }
     if (!$('#search-modal').hidden) { e.preventDefault(); closeSearchModal(); return; }
     if (!$('#trash-modal').hidden) { e.preventDefault(); closeTrashModal(true); return; }
+    if (visibleMosaicDetail()) { e.preventDefault(); e.stopImmediatePropagation(); closeMosaicDetail(true); return; }
     if (!$('#event-modal').hidden) { e.preventDefault(); closeModal('event-modal'); state.editingEventId = null; return; }
     if (!$('#goal-modal').hidden) { e.preventDefault(); closeModal('goal-modal'); state.editingGoalId = null; return; }
     if (!$('#milestone-modal').hidden) { e.preventDefault(); closeModal('milestone-modal'); state.editingMilestone = null; return; }
-    if (!$('#mood-detail').hidden) { closeMoodDetail(); return; }
+    if (!$('#mood-detail').hidden) { e.preventDefault(); e.stopImmediatePropagation(); closeMoodDetail(); return; }
     if ($('#cal-day-pop') && !$('#cal-day-pop').hidden) { closeCalDayPop(); return; }
     if (state.extraOpen) {
       state.extraOpen = false;

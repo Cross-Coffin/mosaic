@@ -160,6 +160,27 @@
 .cdp-item.ach:hover { background: color-mix(in srgb, var(--ev-color) 12%, #fff); }
 .cdp-item.ach .cdp-tm { color: color-mix(in srgb, var(--ev-color) 55%, #5b4a24); font-weight: 600; }
 
+/* ---------- MOSAIC 只读详情浮层 ---------- */
+.mosaic-detail-body { display: flex; flex-direction: column; gap: 14px; }
+.md-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.md-chip {
+  padding: 4px 10px; border-radius: 7px; font-size: 12px; font-weight: 600;
+  background: color-mix(in srgb, var(--modal-accent, #6c5ce7) 9%, #fff);
+  color: color-mix(in srgb, var(--modal-accent, #6c5ce7) 70%, #3f4455);
+  border: 1px solid color-mix(in srgb, var(--modal-accent, #6c5ce7) 16%, var(--border));
+}
+.md-chip.is-done { background: #eaf9f0; color: #23864d; border-color: #c9efd8; }
+.md-row { display: flex; align-items: flex-start; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.md-label { flex: 0 0 62px; font-size: 12px; color: var(--text-sub); padding-top: 2px; }
+.md-value { flex: 1; min-width: 0; font-size: 14px; color: #3f4455; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+.md-list { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+.md-ms { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #3f4455; }
+.md-ms-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 2px; background: #d8dce8; }
+.md-ms.is-done .md-ms-dot { background: #2ecc71; }
+.md-ms-title { flex: 1; min-width: 0; }
+.md-ms-due { font-size: 12px; color: var(--text-sub); font-variant-numeric: tabular-nums; }
+.md-empty { font-size: 13px; color: var(--text-sub); }
+
 @media (max-width: 720px) {
   .mosaic-top { align-items: flex-start; }
   .mosaic-title-row h1 { font-size: 30px; }

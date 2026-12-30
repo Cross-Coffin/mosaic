@@ -258,7 +258,7 @@
         </div>
         <div class="mosaic-foot">
           <div class="mosaic-legend" id="mosaic-legend" aria-label="日程、心情与成就图例"></div>
-          <div class="mosaic-summary"><span id="mosaic-summary"></span><span class="mosaic-hint">点击色块回到来源 · 轻触 / 键盘聚焦查看</span></div>
+          <div class="mosaic-summary"><span id="mosaic-summary"></span><span class="mosaic-hint">点击色块查看详情 · 轻触 / 键盘聚焦查看</span></div>
         </div>
       </section>
 
@@ -873,6 +873,35 @@
         <div class="mood-detail-time" id="mood-detail-time"></div>
         <div class="mood-detail-note" id="mood-detail-note"></div>
         <button class="mood-detail-del" id="mood-detail-del">删除这条</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MOSAIC 只读详情浮层：盘点时查看来源，不提供编辑 -->
+  <div class="modal-backdrop" id="mosaic-detail" hidden>
+    <div class="modal modal-mosaic-detail" role="dialog" aria-modal="true" aria-labelledby="mosaic-detail-title">
+      <div class="modal-head">
+        <div class="modal-heading">
+          <span class="view-emblem modal-emblem" aria-hidden="true">
+            <svg class="view-ico" viewBox="0 0 24 24"><use href="#ico-today" id="mosaic-detail-ico"></use></svg>
+          </span>
+          <div class="modal-heading-text">
+            <div class="view-kicker">
+              <span class="kicker-index">MOSAIC</span><span class="kicker-line"></span><span class="kicker-en" id="mosaic-detail-kicker">DETAIL</span>
+            </div>
+            <h3 id="mosaic-detail-title"></h3>
+          </div>
+        </div>
+        <div class="modal-tools">
+          <span class="view-swatches modal-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <button class="modal-close" data-close="mosaic-detail" aria-label="关闭" title="关闭">×</button>
+        </div>
+      </div>
+      <div class="modal-body mosaic-detail-body" id="mosaic-detail-body"></div>
+      <div class="modal-foot">
+        <div class="modal-actions">
+          <button class="btn primary" data-close="mosaic-detail">返回砖墙</button>
+        </div>
       </div>
     </div>
   </div>
